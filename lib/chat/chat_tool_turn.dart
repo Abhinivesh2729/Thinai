@@ -7,7 +7,6 @@ library;
 
 import 'dart:async';
 
-import '../llm/chat_message.dart';
 import '../llm/llm_engine.dart';
 import '../mcp/mcp_tool_round.dart';
 import 'chat_tool_call.dart';

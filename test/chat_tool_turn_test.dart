@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_llm/chat/chat_tool_call.dart';
 import 'package:local_llm/chat/chat_tool_turn.dart';
-import 'package:local_llm/llm/chat_message.dart';
 import 'package:local_llm/llm/llm_engine.dart';
 import 'package:local_llm/mcp/mcp_server_registry.dart';
 import 'package:local_llm/mcp/mcp_token_store.dart';
