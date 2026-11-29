@@ -1503,6 +1503,13 @@ final mcpToolGrantsProvider =
       (ref) => McpToolGrantsController(),
     );
 
+/// Whether [model]'s chat template can render tool calls. Reads the template
+/// off the UI isolate, so chat asks once per send; tests replace it.
+final modelSupportsToolsProvider =
+    Provider<Future<bool> Function(LocalModel)>(
+      (ref) => GenerationSettingsStore.instance.supportsToolCalling,
+    );
+
 /// Restores session state at launch.
 ///
 /// Runs once, behind the splash screen. Two jobs:

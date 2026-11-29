@@ -1736,6 +1736,25 @@
   "mcpToolPermissionDeny": "Deny",
   "mcpToolPermissionAllowOnce": "Allow once",
   "mcpToolPermissionAlwaysAllow": "Always allow",
+  "mcpToolCalling": "Calling {tool} on {server}…",
+  "@mcpToolCalling": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      },
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpToolsUsed": "Used {tools}",
+  "@mcpToolsUsed": {
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      }
+    }
+  },
   "mcpDeleteServer": "Delete server",
   "mcpDeleteConfirm": "Delete {name}? Its saved token is removed too.",
   "@mcpDeleteConfirm": {

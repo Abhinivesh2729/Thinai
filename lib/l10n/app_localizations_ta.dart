@@ -2697,6 +2697,16 @@ class AppLocalizationsTa extends AppLocalizations {
   String get mcpToolPermissionAlwaysAllow => 'எப்போதும் அனுமதி';
 
   @override
+  String mcpToolCalling(String tool, String server) {
+    return '$server சேவகத்தில் $tool அழைக்கப்படுகிறது…';
+  }
+
+  @override
+  String mcpToolsUsed(String tools) {
+    return 'பயன்படுத்தியவை: $tools';
+  }
+
+  @override
   String get mcpDeleteServer => 'சேவகத்தை நீக்கு';
 
   @override

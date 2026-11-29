@@ -2631,6 +2631,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpToolPermissionAlwaysAllow => 'Always allow';
 
   @override
+  String mcpToolCalling(String tool, String server) {
+    return 'Calling $tool on $server…';
+  }
+
+  @override
+  String mcpToolsUsed(String tools) {
+    return 'Used $tools';
+  }
+
+  @override
   String get mcpDeleteServer => 'Delete server';
 
   @override

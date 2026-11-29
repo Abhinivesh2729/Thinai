@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -12,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../chat/attachment_error.dart';
 import '../../chat/chat_prompt.dart';
+import '../../chat/chat_tool_turn.dart';
 import '../../chat/document_attachment.dart';
 import '../../chat/image_attachment.dart';
 import '../../chat/prompt_budget.dart';
@@ -19,11 +21,14 @@ import '../../chat/system_prompt.dart';
 import '../../llm/generation_settings.dart';
 import '../../l10n/l10n.dart';
 import '../../llm/llm_engine.dart';
+import '../../mcp/mcp_tool_bridge.dart';
+import '../../mcp/mcp_tool_round.dart';
 import '../../state/providers.dart';
 import '../../web/web_search.dart';
 import '../widgets/chat_drawer.dart';
 import '../widgets/coach_mark_targets.dart';
 import '../widgets/markdown_text.dart';
+import '../widgets/mcp_tool_permission_dialog.dart';
 import '../widgets/model_settings_sheet.dart';
 
 /// Size of the round button left of the message field, and of the icon in it.
@@ -99,9 +104,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   /// [_send] sees this when the search returns and winds the turn up.
   bool _abandonTurn = false;
 
-  /// The reply in flight. Held so stopping can detach from it immediately
-  /// rather than waiting for the engine to wind down natively.
-  StreamSubscription<LlmToken>? _reply;
+  /// The tool a running round is calling, while it waits for an answer.
+  ({String tool, String server})? _toolStatus;
 
   /// Completes when the current turn is over, whether the model finished, the
   /// stream failed, or the user pressed stop.
@@ -136,7 +140,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   @override
   void dispose() {
-    _reply?.cancel();
     _searchCancel?.cancel();
     _input.dispose();
     _scroll.dispose();
@@ -337,6 +340,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     // stream into is added to the conversation.
     final priorTurns = ref.read(chatSessionsProvider).activeTurns;
 
+    _abandonTurn = false;
     history.startExchange(text);
     _input.clear();
     setState(() {
@@ -386,52 +390,133 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       search: search,
     );
 
+    // Tools are offered only when the model's template can render them and a
+    // connected server actually has one. Anything else keeps the plain path.
+    final registryState = ref.read(mcpServerRegistryProvider);
+    final registry = ref.read(mcpServerRegistryProvider.notifier);
+    final bridge = McpToolBridge.fromServers(
+      registryState.loaded ? registryState.servers : const [],
+    );
+    final toolsOn =
+        bridge.specs.isNotEmpty &&
+        await ref.read(modelSupportsToolsProvider)(model);
+    if (!mounted) return;
+    final specs = toolsOn ? bridge.specs : const <ToolSpec>[];
+    final grants = ref.read(mcpToolGrantsProvider.notifier);
+    if (toolsOn) await grants.ensureLoaded();
+    if (!mounted) return;
+
+    // The schemas travel in the prompt, so they take room from the same
+    // window the transcript has to fit in.
+    final schemaTokens = estimateTokens(
+      jsonEncode([
+        for (final spec in specs)
+          {
+            'name': spec.name,
+            'description': spec.description,
+            'parameters': spec.parameters,
+          },
+      ]),
+    );
+
+    // Text from rounds already answered by tools stays in the bubble while the
+    // next round streams into it; [latest] is the round in flight.
+    var committed = '';
+    var latest = '';
+    void onText(String full) {
+      if (!mounted || !_generating || _abandonTurn) return;
+      latest = full;
+      history.updateLast('$committed$full');
+      if (_toolStatus != null) setState(() => _toolStatus = null);
+      _stickToBottom();
+    }
+
+    final toolTurn = ChatToolTurn(
+      chat: (messages, {tools = const [], toolChoice}) => ref
+          .read(llmEngineProvider)
+          .chat(
+            fitToContext(
+              messages,
+              options.contextSize,
+              extraTokens: schemaTokens,
+            ),
+            modelPath: model.path,
+            options: options,
+            tools: tools,
+            toolChoice: toolChoice,
+          )
+          .map((token) {
+            if (!token.isError) return token;
+            // A failure is not reply text: the bubble stays empty and a snack
+            // bar carries it, exactly as on the plain chat path.
+            if (mounted) {
+              _toast(_briefly(token.full), lasting: const Duration(seconds: 6));
+            }
+            return const LlmToken(delta: '', full: '', done: true);
+          }),
+      runner: McpToolRoundRunner(
+        registry: registry,
+        bridge: bridge,
+        grants: grants,
+        askPermission: (tool, arguments) async {
+          if (!mounted) return ToolPermission.deny;
+          return showMcpToolPermissionDialog(
+            context,
+            toolName: tool.tool.name,
+            serverName: tool.serverName,
+            arguments: arguments,
+          );
+        },
+        onCalling: (tool) {
+          // Everything the previous round wrote is settled now; the next one
+          // starts a fresh paragraph under it.
+          committed = latest.isEmpty ? '' : '$latest\n\n';
+          if (!mounted) return;
+          setState(
+            () => _toolStatus = (tool: tool.tool.name, server: tool.serverName),
+          );
+        },
+      ),
+    );
+
     final turnDone = Completer<void>();
     _turnDone = turnDone;
-    _reply = ref
-        .read(llmEngineProvider)
-        // Trimmed to the window it is sent to: a chat that outgrew it — or had
-        // its window turned down — would otherwise fail every message.
-        .chat(
-          fitToContext(prompt, options.contextSize),
-          modelPath: model.path,
-          options: options,
+    final run = toolTurn
+        .run(
+          prompt,
+          specs: specs,
+          onText: onText,
+          cancelled: () => _abandonTurn,
         )
-        .listen(
-          (token) {
-            if (!mounted) return;
-            // Kept out of the transcript: an error stored as the reply is read
-            // back to the model as prior assistant output on every later turn.
-            if (token.isError) {
-              _toast(_briefly(token.full), lasting: const Duration(seconds: 6));
-              return;
-            }
-            history.updateLast(token.full);
-            _stickToBottom();
-          },
-          onError: (Object e) {
-            if (mounted) _toast(context.l10n.chatErrorGeneric('$e'));
-            if (!turnDone.isCompleted) turnDone.complete();
-          },
-          onDone: () {
-            if (!turnDone.isCompleted) turnDone.complete();
-          },
-          cancelOnError: true,
-        );
+        .then<ChatToolTurnResult?>((result) => result)
+        .catchError((Object e) {
+          if (mounted && !_abandonTurn) {
+            _toast(context.l10n.chatErrorGeneric('$e'));
+          }
+          return null;
+        });
+    // Stop completes [turnDone] at once rather than waiting for the engine to
+    // wind down, so the button is immediate exactly as it was before tools.
+    final result = await Future.any([
+      run,
+      turnDone.future.then<ChatToolTurnResult?>((_) => null),
+    ]);
 
-    await turnDone.future;
-
-    // Detaching here stops a reply the native side is still winding down after
-    // a stop from writing any more text into the bubble.
-    final reply = _reply;
-    _reply = null;
     _turnDone = null;
-    await reply?.cancel();
+    if (!_abandonTurn && result != null && result.calls.isNotEmpty) {
+      history.attachToolRound(result.calls);
+    }
 
     // Persists whatever was produced, including a reply cut short by the
     // stop button or an error.
     await history.finishExchange();
-    if (mounted) setState(() => _generating = false);
+    if (mounted) {
+      setState(() {
+        _generating = false;
+        _toolStatus = null;
+      });
+    }
+    _abandonTurn = false;
   }
 
   /// Ends the reply in flight. The engine is told to cancel, and the UI stops
@@ -449,6 +534,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       });
       return;
     }
+    _abandonTurn = true;
     ref.read(llmEngineProvider).cancelCurrent();
     final turnDone = _turnDone;
     if (turnDone != null && !turnDone.isCompleted) turnDone.complete();
@@ -619,6 +705,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                             // forever would be a lie.
                             pending: _generating && i == messages.length - 1,
                             searching: _searching && i == messages.length - 1,
+                            statusLine: _generating &&
+                                    i == messages.length - 1 &&
+                                    _toolStatus != null
+                                ? context.l10n.mcpToolCalling(
+                                    _toolStatus!.tool,
+                                    _toolStatus!.server,
+                                  )
+                                : null,
                           ),
                         ),
                       ),
@@ -1490,10 +1584,14 @@ class _MessageBubble extends StatelessWidget {
   /// yet typing looks like the model has stalled.
   final bool searching;
 
+  /// What the running tool round is doing, while it is waiting for an answer.
+  final String? statusLine;
+
   const _MessageBubble({
     required this.msg,
     this.pending = false,
     this.searching = false,
+    this.statusLine,
   });
 
   void _copyText(BuildContext context, String text) {
@@ -1627,6 +1725,34 @@ class _MessageBubble extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (statusLine != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.handyman_outlined,
+                    size: 14,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      statusLine!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: msg.content.isEmpty
@@ -1670,6 +1796,40 @@ class _MessageBubble extends StatelessWidget {
                     cursorColor: const Color(0xFF2CA048),
                   ),
           ),
+          // Tools the reply used, said plainly: the results themselves stay in
+          // the prompt, where they belong, rather than in the transcript.
+          if (msg.toolRound.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 16, top: 6, right: 16),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.handyman_outlined,
+                    size: 13,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      context.l10n.mcpToolsUsed(
+                        {
+                          for (final call in msg.toolRound)
+                            '${call.serverName} · ${call.toolName}',
+                        }.join(', '),
+                      ),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           // Action row: Minimalist icon buttons like ChatGPT
           if (msg.content.isNotEmpty && !pending)
             Padding(

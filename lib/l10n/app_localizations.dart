@@ -4327,6 +4327,18 @@ abstract class AppLocalizations {
   /// **'Always allow'**
   String get mcpToolPermissionAlwaysAllow;
 
+  /// No description provided for @mcpToolCalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Calling {tool} on {server}…'**
+  String mcpToolCalling(String tool, String server);
+
+  /// No description provided for @mcpToolsUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used {tools}'**
+  String mcpToolsUsed(String tools);
+
   /// No description provided for @mcpDeleteServer.
   ///
   /// In en, this message translates to:
