@@ -81,67 +81,66 @@ void main() {
       expect(_cost(fitted), lessThanOrEqualTo(1024 - kMinReplyReserve));
     });
 
+    group('tool calls', () {
+      test('extraTokens forces earlier turns out', () {
+        final messages = [
+          ChatMessage(role: 'user', content: 'a' * 3200),
+          ChatMessage(role: 'assistant', content: 'b' * 3200),
+          const ChatMessage(role: 'user', content: 'next?'),
+        ];
+        expect(fitToContext(messages, 2600, replyReserve: 64), messages);
+        expect(
+          fitToContext(messages, 2600, replyReserve: 64, extraTokens: 800),
+          hasLength(1),
+        );
+      });
 
-  group('tool calls', () {
-    test('extraTokens forces earlier turns out', () {
-      final messages = [
-        ChatMessage(role: 'user', content: 'a' * 3200),
-        ChatMessage(role: 'assistant', content: 'b' * 3200),
-        const ChatMessage(role: 'user', content: 'next?'),
-      ];
-      expect(fitToContext(messages, 2600, replyReserve: 64), messages);
-      expect(
-        fitToContext(messages, 2600, replyReserve: 64, extraTokens: 800),
-        hasLength(1),
-      );
-    });
+      test('tool call payloads count toward the cost', () {
+        final messages = [
+          ChatMessage(
+            role: 'assistant',
+            content: '',
+            toolCalls: [
+              {
+                'id': '0_0',
+                'type': 'function',
+                'function': {'name': 'x' * 4000, 'arguments': '{}'},
+              },
+            ],
+          ),
+          const ChatMessage(role: 'user', content: 'next?'),
+        ];
+        expect(fitToContext(messages, 1024, replyReserve: 200), hasLength(1));
+      });
 
-    test('tool call payloads count toward the cost', () {
-      final messages = [
-        ChatMessage(
-          role: 'assistant',
-          content: '',
-          toolCalls: [
-            {
-              'id': '0_0',
-              'type': 'function',
-              'function': {'name': 'x' * 4000, 'arguments': '{}'},
-            },
-          ],
-        ),
-        const ChatMessage(role: 'user', content: 'next?'),
-      ];
-      expect(fitToContext(messages, 1024, replyReserve: 200), hasLength(1));
-    });
+      test('dropping a call also drops its results', () {
+        final messages = [
+          ChatMessage(role: 'user', content: 'q' * 3200),
+          const ChatMessage(
+            role: 'assistant',
+            content: '',
+            toolCalls: [
+              {'id': '1_0', 'type': 'function'},
+              {'id': '1_1', 'type': 'function'},
+            ],
+          ),
+          ChatMessage(role: 'tool', content: 'r' * 3200, toolName: 'x'),
+          const ChatMessage(role: 'user', content: 'next?'),
+        ];
+        final fitted = fitToContext(messages, 1024, replyReserve: 200);
+        expect(fitted.map((m) => m.role), ['user']);
+        expect(fitted.single.content, 'next?');
+      });
 
-    test('dropping a call also drops its results', () {
-      final messages = [
-        ChatMessage(role: 'user', content: 'q' * 3200),
-        const ChatMessage(
-          role: 'assistant',
-          content: '',
-          toolCalls: [
-            {'id': '1_0', 'type': 'function'},
-            {'id': '1_1', 'type': 'function'},
-          ],
-        ),
-        ChatMessage(role: 'tool', content: 'r' * 3200, toolName: 'x'),
-        const ChatMessage(role: 'user', content: 'next?'),
-      ];
-      final fitted = fitToContext(messages, 1024, replyReserve: 200);
-      expect(fitted.map((m) => m.role), ['user']);
-      expect(fitted.single.content, 'next?');
+      test('a tool message left at the head is dropped', () {
+        final messages = [
+          ChatMessage(role: 'tool', content: 'r' * 3200, toolName: 'x'),
+          const ChatMessage(role: 'user', content: 'next?'),
+        ];
+        final fitted = fitToContext(messages, 1024, replyReserve: 200);
+        expect(fitted.map((m) => m.role), ['user']);
+      });
     });
-
-    test('a tool message left at the head is dropped', () {
-      final messages = [
-        ChatMessage(role: 'tool', content: 'r' * 3200, toolName: 'x'),
-        const ChatMessage(role: 'user', content: 'next?'),
-      ];
-      final fitted = fitToContext(messages, 1024, replyReserve: 200);
-      expect(fitted.map((m) => m.role), ['user']);
-    });
-  });
 
     test('keeps tool metadata on a shortened message', () {
       final messages = [

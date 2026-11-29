@@ -110,7 +110,8 @@ class _FakeModelStore implements ModelStore {
   Future<List<LocalModel>> list() async => [model];
 
   @override
-  Future<LocalModel?> findById(String id) async => model.id == id ? model : null;
+  Future<LocalModel?> findById(String id) async =>
+      model.id == id ? model : null;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -173,11 +174,8 @@ Future<({ProviderContainer container, _FakeEngine engine})> _pump(
   final tokens = _MemoryTokenStore()..values['srv'] = 'token';
   final registry = McpServerRegistryController(
     tokenStore: tokens,
-    connectionFactory: (config) => _FakeConnection(
-      config: config,
-      tools: const [_tool],
-      gate: callGate,
-    ),
+    connectionFactory: (config) =>
+        _FakeConnection(config: config, tools: const [_tool], gate: callGate),
   );
   await registry.save(_config, accessToken: 'token');
   if (connected) await registry.setEnabled('srv', consented: true);
@@ -279,7 +277,11 @@ void main() {
       await tester.pump();
     }
     await tester.pump();
-    for (var i = 0; i < 100 && find.byType(AlertDialog).evaluate().isEmpty; i++) {
+    for (
+      var i = 0;
+      i < 100 && find.byType(AlertDialog).evaluate().isEmpty;
+      i++
+    ) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
@@ -304,5 +306,4 @@ void main() {
     expect(find.textContaining('Used Weather · forecast'), findsOneWidget);
     expect(fake.engine.toolsSeen, hasLength(2));
   });
-
 }
