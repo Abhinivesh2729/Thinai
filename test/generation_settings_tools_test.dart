@@ -59,11 +59,7 @@ void main() {
     await file.writeAsBytes(
       _ggufHeader([
         ('general.architecture', 8, 'qwen3'),
-        (
-          'tokenizer.ggml.tokens',
-          9,
-          List.generate(100, (i) => 'tok$i'),
-        ),
+        ('tokenizer.ggml.tokens', 9, List.generate(100, (i) => 'tok$i')),
         if (template != null) ('tokenizer.chat_template', 8, template),
       ]),
     );

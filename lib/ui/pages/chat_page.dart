@@ -705,7 +705,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                             // forever would be a lie.
                             pending: _generating && i == messages.length - 1,
                             searching: _searching && i == messages.length - 1,
-                            statusLine: _generating &&
+                            statusLine:
+                                _generating &&
                                     i == messages.length - 1 &&
                                     _toolStatus != null
                                 ? context.l10n.mcpToolCalling(

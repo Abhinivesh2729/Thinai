@@ -565,7 +565,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(grants.grantsFor('s1'), ['search']);
-    expect(find.byKey(const ValueKey('mcpServer.grant.forecast')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('mcpServer.grant.forecast')),
+      findsNothing,
+    );
   });
 
   testWidgets('shows the empty state when nothing is allowed', (tester) async {

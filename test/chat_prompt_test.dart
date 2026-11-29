@@ -25,12 +25,16 @@ ChatToolCall _call({
 
 void main() {
   test('merges same-role neighbours and drops empty content', () {
-    final messages = promptFrom(const [
-      ChatTurn(role: 'user', content: 'hello'),
-      ChatTurn(role: 'user', content: 'again'),
-      ChatTurn(role: 'assistant', content: ''),
-      ChatTurn(role: 'user', content: 'third'),
-    ], 'pending', systemPrompt: 'Be brief.');
+    final messages = promptFrom(
+      const [
+        ChatTurn(role: 'user', content: 'hello'),
+        ChatTurn(role: 'user', content: 'again'),
+        ChatTurn(role: 'assistant', content: ''),
+        ChatTurn(role: 'user', content: 'third'),
+      ],
+      'pending',
+      systemPrompt: 'Be brief.',
+    );
 
     expect(messages.map((m) => m.role), ['system', 'user']);
     expect(messages[1].content, 'hello\n\nagain\n\nthird\n\npending');
@@ -94,7 +98,12 @@ void main() {
       ChatTurn(role: 'assistant', content: '', toolRound: [_call()]),
     ], 'and now?');
 
-    expect(messages.map((m) => m.role), ['system', 'assistant', 'tool', 'user']);
+    expect(messages.map((m) => m.role), [
+      'system',
+      'assistant',
+      'tool',
+      'user',
+    ]);
     expect(messages[1].content, isEmpty);
     expect(messages[1].toolCalls, hasLength(1));
   });
@@ -104,7 +113,10 @@ void main() {
       ChatTurn(
         role: 'assistant',
         content: 'ok',
-        toolRound: [_call(), _call(exposedName: 'weather__alerts')],
+        toolRound: [
+          _call(),
+          _call(exposedName: 'weather__alerts'),
+        ],
       ),
     ], 'go on');
 
@@ -139,12 +151,18 @@ void main() {
   });
 
   test('the tool system line appears only when a round is replayed', () {
-    final withRound = promptFrom([
-      ChatTurn(role: 'assistant', content: 'x', toolRound: [_call()]),
-    ], 'go on', systemPrompt: 'Be brief.');
-    final without = promptFrom(const [
-      ChatTurn(role: 'assistant', content: 'x'),
-    ], 'go on', systemPrompt: 'Be brief.');
+    final withRound = promptFrom(
+      [
+        ChatTurn(role: 'assistant', content: 'x', toolRound: [_call()]),
+      ],
+      'go on',
+      systemPrompt: 'Be brief.',
+    );
+    final without = promptFrom(
+      const [ChatTurn(role: 'assistant', content: 'x')],
+      'go on',
+      systemPrompt: 'Be brief.',
+    );
 
     expect(withRound.first.role, 'system');
     expect(withRound.first.content, contains(kToolResultSystemLine));
