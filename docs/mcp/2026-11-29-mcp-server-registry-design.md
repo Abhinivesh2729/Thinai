@@ -2,7 +2,7 @@
 
 **Status:** approved design (Phase 2 of issue #15)
 **Date:** 2026-11-29
-**Builds on:** Phase 1 protocol core, PR #40 (`docs/superpowers/plans/2026-10-18-mcp-client-protocol-core.md`)
+**Builds on:** Phase 1 protocol core, PR #40 (`docs/mcp/client-protocol-core-design.md`)
 
 ## Intent and why
 
