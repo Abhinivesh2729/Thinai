@@ -2677,6 +2677,26 @@ class AppLocalizationsTa extends AppLocalizations {
   String get mcpConsentConnect => 'இணை';
 
   @override
+  String get mcpToolPermissionTitle => 'இந்தக் கருவியை அனுமதிக்கவா?';
+
+  @override
+  String mcpToolPermissionBody(String tool, String server) {
+    return '$server சேவகத்தின் $tool பின்வரும் அளவுருக்களுடன் இயங்க விரும்புகிறது:';
+  }
+
+  @override
+  String get mcpToolPermissionArguments => 'அளவுருக்கள்';
+
+  @override
+  String get mcpToolPermissionDeny => 'மறு';
+
+  @override
+  String get mcpToolPermissionAllowOnce => 'ஒருமுறை அனுமதி';
+
+  @override
+  String get mcpToolPermissionAlwaysAllow => 'எப்போதும் அனுமதி';
+
+  @override
   String get mcpDeleteServer => 'சேவகத்தை நீக்கு';
 
   @override

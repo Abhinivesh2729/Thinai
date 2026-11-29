@@ -2611,6 +2611,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpConsentConnect => 'Connect';
 
   @override
+  String get mcpToolPermissionTitle => 'Allow this tool?';
+
+  @override
+  String mcpToolPermissionBody(String tool, String server) {
+    return '$tool on $server wants to run with these arguments:';
+  }
+
+  @override
+  String get mcpToolPermissionArguments => 'Arguments';
+
+  @override
+  String get mcpToolPermissionDeny => 'Deny';
+
+  @override
+  String get mcpToolPermissionAllowOnce => 'Allow once';
+
+  @override
+  String get mcpToolPermissionAlwaysAllow => 'Always allow';
+
+  @override
   String get mcpDeleteServer => 'Delete server';
 
   @override

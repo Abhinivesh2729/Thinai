@@ -4291,6 +4291,42 @@ abstract class AppLocalizations {
   /// **'Connect'**
   String get mcpConsentConnect;
 
+  /// No description provided for @mcpToolPermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow this tool?'**
+  String get mcpToolPermissionTitle;
+
+  /// No description provided for @mcpToolPermissionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{tool} on {server} wants to run with these arguments:'**
+  String mcpToolPermissionBody(String tool, String server);
+
+  /// No description provided for @mcpToolPermissionArguments.
+  ///
+  /// In en, this message translates to:
+  /// **'Arguments'**
+  String get mcpToolPermissionArguments;
+
+  /// No description provided for @mcpToolPermissionDeny.
+  ///
+  /// In en, this message translates to:
+  /// **'Deny'**
+  String get mcpToolPermissionDeny;
+
+  /// No description provided for @mcpToolPermissionAllowOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow once'**
+  String get mcpToolPermissionAllowOnce;
+
+  /// No description provided for @mcpToolPermissionAlwaysAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Always allow'**
+  String get mcpToolPermissionAlwaysAllow;
+
   /// No description provided for @mcpDeleteServer.
   ///
   /// In en, this message translates to:

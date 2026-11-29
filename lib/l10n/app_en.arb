@@ -1720,6 +1720,22 @@
     }
   },
   "mcpConsentConnect": "Connect",
+  "mcpToolPermissionTitle": "Allow this tool?",
+  "mcpToolPermissionBody": "{tool} on {server} wants to run with these arguments:",
+  "@mcpToolPermissionBody": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      },
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpToolPermissionArguments": "Arguments",
+  "mcpToolPermissionDeny": "Deny",
+  "mcpToolPermissionAllowOnce": "Allow once",
+  "mcpToolPermissionAlwaysAllow": "Always allow",
   "mcpDeleteServer": "Delete server",
   "mcpDeleteConfirm": "Delete {name}? Its saved token is removed too.",
   "@mcpDeleteConfirm": {
