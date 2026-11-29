@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -36,6 +38,15 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
   var _saving = false;
   var _deleting = false;
   var _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.existing != null) {
+      // Background read; the section shows its empty state until it lands.
+      unawaited(ref.read(mcpToolGrantsProvider.notifier).ensureLoaded());
+    }
+  }
 
   @override
   void dispose() {
@@ -205,6 +216,14 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
     final l10n = context.l10n;
     final existing = widget.existing;
     final hasToken = existing?.hasToken ?? false;
+    final grants = ref.watch(mcpToolGrantsProvider);
+    final grantedTools = existing == null
+        ? const <String>[]
+        : (<String>[
+            for (final key in grants)
+              if (key.startsWith('${existing.config.id}:'))
+                key.substring(existing.config.id.length + 1),
+          ]..sort());
 
     return Scaffold(
       appBar: AppBar(
@@ -312,6 +331,44 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
               onPressed: _deleting ? null : _delete,
               child: Text(l10n.commonDelete),
             ),
+            const SizedBox(height: 24),
+            Text(
+              l10n.mcpToolPermissions,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.mcpToolPermissionsHint,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (grantedTools.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  l10n.mcpNoToolGrants,
+                  key: const ValueKey('mcpServer.grants.empty'),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            else
+              for (final tool in grantedTools)
+                ListTile(
+                  key: ValueKey('mcpServer.grant.$tool'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tool),
+                  trailing: IconButton(
+                    key: ValueKey('mcpServer.revoke.$tool'),
+                    tooltip: l10n.mcpRevokeGrant,
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => ref
+                        .read(mcpToolGrantsProvider.notifier)
+                        .revoke(existing.config.id, tool),
+                  ),
+                ),
           ],
         ],
       ),

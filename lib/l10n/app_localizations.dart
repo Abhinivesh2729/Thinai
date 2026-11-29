@@ -4339,6 +4339,30 @@ abstract class AppLocalizations {
   /// **'Used {tools}'**
   String mcpToolsUsed(String tools);
 
+  /// No description provided for @mcpToolPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool permissions'**
+  String get mcpToolPermissions;
+
+  /// No description provided for @mcpToolPermissionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools allowed without asking. Revoke one to be asked again.'**
+  String get mcpToolPermissionsHint;
+
+  /// No description provided for @mcpNoToolGrants.
+  ///
+  /// In en, this message translates to:
+  /// **'No tools allowed yet.'**
+  String get mcpNoToolGrants;
+
+  /// No description provided for @mcpRevokeGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke permission'**
+  String get mcpRevokeGrant;
+
   /// No description provided for @mcpDeleteServer.
   ///
   /// In en, this message translates to:

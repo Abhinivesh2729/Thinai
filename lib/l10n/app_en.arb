@@ -1755,6 +1755,10 @@
       }
     }
   },
+  "mcpToolPermissions": "Tool permissions",
+  "mcpToolPermissionsHint": "Tools allowed without asking. Revoke one to be asked again.",
+  "mcpNoToolGrants": "No tools allowed yet.",
+  "mcpRevokeGrant": "Revoke permission",
   "mcpDeleteServer": "Delete server",
   "mcpDeleteConfirm": "Delete {name}? Its saved token is removed too.",
   "@mcpDeleteConfirm": {

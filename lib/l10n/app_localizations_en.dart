@@ -2641,6 +2641,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get mcpToolPermissions => 'Tool permissions';
+
+  @override
+  String get mcpToolPermissionsHint =>
+      'Tools allowed without asking. Revoke one to be asked again.';
+
+  @override
+  String get mcpNoToolGrants => 'No tools allowed yet.';
+
+  @override
+  String get mcpRevokeGrant => 'Revoke permission';
+
+  @override
   String get mcpDeleteServer => 'Delete server';
 
   @override

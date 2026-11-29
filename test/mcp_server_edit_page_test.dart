@@ -8,6 +8,7 @@ import 'package:local_llm/mcp/mcp_exceptions.dart';
 import 'package:local_llm/mcp/mcp_server_config.dart';
 import 'package:local_llm/mcp/mcp_server_registry.dart';
 import 'package:local_llm/mcp/mcp_token_store.dart';
+import 'package:local_llm/mcp/mcp_tool_grants.dart';
 import 'package:local_llm/mcp/mcp_types.dart';
 import 'package:local_llm/state/providers.dart';
 import 'package:local_llm/ui/pages/mcp_server_edit_page.dart';
@@ -91,6 +92,7 @@ Future<ProviderContainer> _pump(
   Widget page, {
   McpTokenStore? tokenStore,
   McpConnectionFactory? factory,
+  McpToolGrantsController? grants,
 }) async {
   final container = ProviderContainer(
     overrides: [
@@ -107,6 +109,7 @@ Future<ProviderContainer> _pump(
               ],
             ),
       ),
+      if (grants != null) mcpToolGrantsProvider.overrideWith((ref) => grants),
     ],
   );
   addTearDown(container.dispose);
@@ -534,5 +537,92 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(await tokens.read(_config.id), 'new');
+  });
+
+  testWidgets('lists allowed tools and revokes one', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    final grants = McpToolGrantsController(prefs: prefs);
+    await grants.grant('s1', 'forecast');
+    await grants.grant('s1', 'search');
+    await _pump(
+      tester,
+      McpServerEditPage(
+        existing: McpServerEntry(config: _config, hasToken: true),
+      ),
+      grants: grants,
+    );
+
+    expect(
+      find.byKey(const ValueKey('mcpServer.grant.forecast')),
+      findsOneWidget,
+    );
+
+    final revoke = find.byKey(const ValueKey('mcpServer.revoke.forecast'));
+    await tester.ensureVisible(revoke);
+    await tester.pumpAndSettle();
+    await tester.tap(revoke);
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
+
+    expect(grants.grantsFor('s1'), ['search']);
+    expect(find.byKey(const ValueKey('mcpServer.grant.forecast')), findsNothing);
+  });
+
+  testWidgets('shows the empty state when nothing is allowed', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await _pump(
+      tester,
+      McpServerEditPage(
+        existing: McpServerEntry(config: _config, hasToken: true),
+      ),
+      grants: McpToolGrantsController(prefs: prefs),
+    );
+
+    expect(find.text('No tools allowed yet.'), findsOneWidget);
+  });
+
+  testWidgets('changing the endpoint revokes allowed tools', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      McpServerRegistryController.prefsKey: jsonEncode([_config.toJson()]),
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final grants = McpToolGrantsController(prefs: prefs);
+    await grants.grant('s1', 'forecast');
+    await _pump(
+      tester,
+      McpServerEditPage(
+        existing: McpServerEntry(config: _config, hasToken: true),
+      ),
+      grants: grants,
+    );
+
+    await tester.enterText(
+      find.byKey(_endpointField),
+      'http://127.0.0.1:9998/mcp',
+    );
+    await tester.tap(find.byKey(_saveButton));
+    await tester.pumpAndSettle();
+
+    expect(grants.grantsFor('s1'), isEmpty);
+  });
+
+  testWidgets('deleting the server revokes its grants', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    final grants = McpToolGrantsController(prefs: prefs);
+    await grants.grant('s1', 'forecast');
+    await _pump(
+      tester,
+      McpServerEditPage(
+        existing: McpServerEntry(config: _config, hasToken: true),
+      ),
+      grants: grants,
+    );
+
+    await tester.tap(find.byKey(_deleteButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(grants.grantsFor('s1'), isEmpty);
   });
 }

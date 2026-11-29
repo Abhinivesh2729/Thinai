@@ -6,6 +6,7 @@ import 'package:local_llm/mcp/mcp_connection.dart';
 import 'package:local_llm/mcp/mcp_exceptions.dart';
 import 'package:local_llm/mcp/mcp_server_config.dart';
 import 'package:local_llm/mcp/mcp_token_store.dart';
+import 'package:local_llm/mcp/mcp_tool_grants.dart';
 import 'package:local_llm/mcp/mcp_types.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -80,9 +81,11 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
   McpServerRegistryController({
     required McpTokenStore tokenStore,
     McpConnectionFactory? connectionFactory,
+    McpToolGrantsController? grants,
   }) : _tokenStore = tokenStore,
        _connectionFactory =
            connectionFactory ?? ((config) => McpConnection(config: config)),
+       _grants = grants,
        super(const McpRegistryState()) {
     _ready = load();
   }
@@ -92,6 +95,7 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
 
   final McpTokenStore _tokenStore;
   final McpConnectionFactory _connectionFactory;
+  final McpToolGrantsController? _grants;
   final Map<String, McpConnection> _connections = {};
   final Map<String, int> _generations = {};
   late final Future<void> _ready;
@@ -145,6 +149,8 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
       _nextGeneration(config.id);
       final connection = _connections.remove(config.id);
       if (connection != null) await connection.disconnect();
+      // The new host was never approved for anything the old one could do.
+      await _grants?.revokeFor(config.id);
     }
 
     if (clearToken) {
@@ -176,6 +182,7 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
     final connection = _connections.remove(id);
     final servers = state.servers.where((e) => e.config.id != id).toList();
     await _tokenStore.delete(id);
+    await _grants?.revokeFor(id);
     await _persist(servers);
     state = state.copyWith(servers: servers);
     if (connection != null) await connection.disconnect();

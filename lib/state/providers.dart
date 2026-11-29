@@ -1494,6 +1494,7 @@ final mcpServerRegistryProvider =
       (ref) => McpServerRegistryController(
         tokenStore: ref.watch(mcpTokenStoreProvider),
         connectionFactory: ref.watch(mcpConnectionFactoryProvider),
+        grants: ref.watch(mcpToolGrantsProvider.notifier),
       ),
     );
 
