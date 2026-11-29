@@ -226,6 +226,16 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// Waits for the permission dialog to appear.
+Future<void> _waitForPermission(WidgetTester tester) async {
+  for (var i = 0; i < 100 && find.byType(AlertDialog).evaluate().isEmpty; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+  }
+}
+
 void main() {
   testWidgets('a model whose template cannot render tools gets none', (
     tester,
@@ -277,16 +287,7 @@ void main() {
       await tester.pump();
     }
     await tester.pump();
-    for (
-      var i = 0;
-      i < 100 && find.byType(AlertDialog).evaluate().isEmpty;
-      i++
-    ) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump();
-    }
+    await _waitForPermission(tester);
     expect(find.byType(AlertDialog), findsOneWidget);
 
     expect(fake.engine.toolsSeen.single.map((s) => s.name), [
@@ -304,6 +305,42 @@ void main() {
 
     expect(find.textContaining('It is sunny.'), findsOneWidget);
     expect(find.textContaining('Used Weather · forecast'), findsOneWidget);
+    expect(fake.engine.toolsSeen, hasLength(2));
+  });
+
+  testWidgets('denying a tool runs no call and still answers', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final model = LocalModel(
+      id: 'm',
+      displayName: 'M',
+      path: '/nowhere/m.gguf',
+      sizeBytes: 1,
+      modifiedAt: DateTime(2026, 1, 1),
+    );
+    final fake = await _pump(
+      tester,
+      script: [_callsForecast, _answers],
+      model: model,
+      supportsTools: true,
+    );
+
+    await _send(tester, 'weather in Madurai?');
+    for (var i = 0; i < 300 && fake.engine.toolsSeen.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    await tester.pump();
+    await _waitForPermission(tester);
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    await tester.tap(find.text('Deny'));
+    await tester.pump();
+    await _settle(tester);
+
+    expect(find.textContaining('It is sunny.'), findsOneWidget);
+    expect(find.textContaining('Used Weather'), findsNothing);
     expect(fake.engine.toolsSeen, hasLength(2));
   });
 }
