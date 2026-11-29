@@ -165,6 +165,32 @@ void main() {
     expect(outcomes.single.resultText, 'Tool failed: Not connected.');
   });
 
+  test('a stop after the prompt still runs nothing', () async {
+    var cancelled = false;
+    final outcomes = await McpToolRoundRunner(
+      registry: registry,
+      bridge: bridge,
+      grants: grants,
+      askPermission: (tool, args) async {
+        cancelled = true;
+        return ToolPermission.allowOnce;
+      },
+      isCancelled: () => cancelled,
+    ).run([_call('docs__search', '{}')]);
+
+    expect(registry.calls, isEmpty);
+    expect(outcomes.single.denied, isTrue);
+  });
+
+  test('arguments already decoded to a map are accepted', () async {
+    final outcomes = await runner().run([
+      _call('docs__search', {'query': 'dart'}),
+    ]);
+
+    expect(registry.calls.single.args, {'query': 'dart'});
+    expect(outcomes.single.isError, isFalse);
+  });
+
   test('structured content is used when there is no text block', () async {
     registry.result = const McpToolResult(structuredContent: {'answer': 42});
 

@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_llm/chat/chat_prompt.dart';
 import 'package:local_llm/chat/chat_tool_call.dart';
+import 'package:local_llm/chat/document_attachment.dart';
 import 'package:local_llm/llm/chat_message.dart';
 import 'package:local_llm/state/providers.dart';
+import 'package:local_llm/web/web_search.dart';
 
 ChatToolCall _call({
   String exposedName = 'weather__forecast',
@@ -175,5 +177,48 @@ void main() {
     ], 'go on');
 
     expect(build()[1].toolCalls, build()[1].toolCalls);
+  });
+
+  test('a document and search results join the system message', () {
+    final messages = promptFrom(
+      const [ChatTurn(role: 'user', content: 'hi')],
+      'what now?',
+      systemPrompt: 'Be brief.',
+      document: const DocumentAttachment(
+        name: 'notes.txt',
+        text: 'Doc text',
+        originalLength: 8,
+      ),
+      search: WebSearchResults(
+        query: 'dart',
+        results: const [
+          WebResult(title: 'Dart', url: 'https://dart.dev', query: 'dart'),
+        ],
+        fetchedAt: DateTime(2026, 1, 1),
+      ),
+    );
+
+    expect(messages.first.role, 'system');
+    expect(messages.first.content, contains('Doc text'));
+    expect(messages.first.content, contains(kWebSearchSystemLine));
+    expect(messages.last.content, contains('Question: what now?'));
+    expect(messages.last.content, contains('Dart'));
+  });
+
+  test('earlier sources are recalled for a follow-up', () {
+    final messages = promptFrom([
+      const ChatTurn(role: 'user', content: 'models?'),
+      const ChatTurn(
+        role: 'assistant',
+        content: 'Here they are.',
+        sources: [
+          WebResult(title: 'Dart', url: 'https://dart.dev', query: 'dart'),
+        ],
+      ),
+    ], 'and the version?');
+
+    expect(messages.first.content, contains(kWebSearchSystemLine));
+    expect(messages.last.content, contains('Question: and the version?'));
+    expect(messages.last.content, contains('Dart'));
   });
 }

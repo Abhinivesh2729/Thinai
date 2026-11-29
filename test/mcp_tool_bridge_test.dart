@@ -46,11 +46,13 @@ void main() {
     final bridge = McpToolBridge.fromServers([
       _server('1', 'Docs', [_tool('search')]),
       _server('2', 'Docs', [_tool('search')]),
+      _server('3', 'Docs', [_tool('search')]),
     ]);
 
     expect(bridge.tools.map((t) => t.exposedName), [
       'docs__search',
       'docs_2__search',
+      'docs_3__search',
     ]);
   });
 
