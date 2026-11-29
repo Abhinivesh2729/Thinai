@@ -1,10 +1,21 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:local_llm/mcp/mcp_connection.dart';
+import 'package:local_llm/mcp/mcp_exceptions.dart';
 import 'package:local_llm/mcp/mcp_server_config.dart';
 import 'package:local_llm/mcp/mcp_token_store.dart';
 import 'package:local_llm/mcp/mcp_types.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Builds a connection for [config]; tests substitute fakes.
+typedef McpConnectionFactory = McpConnection Function(
+  McpConnectionConfig config,
+);
+
+/// What [McpServerRegistryController.setEnabled] did.
+enum McpEnableOutcome { connected, failed, needsConsent, notFound, disabled }
 
 /// Connection state of one configured server.
 enum McpServerConnectionState { idle, connecting, connected, failed }
@@ -22,18 +33,6 @@ class McpServerRuntime {
   final McpServerConnectionState state;
   final List<McpTool> tools;
   final String? error;
-
-  McpServerRuntime copyWith({
-    McpServerConnectionState? state,
-    List<McpTool>? tools,
-    String? error,
-  }) {
-    return McpServerRuntime(
-      state: state ?? this.state,
-      tools: tools ?? this.tools,
-      error: error ?? this.error,
-    );
-  }
 }
 
 /// Persisted config plus its live runtime state.
@@ -76,12 +75,17 @@ class McpRegistryState {
   }
 }
 
-/// Owns configured MCP servers, their tokens' presence, and (later) their
-/// live connections.
+/// Owns configured MCP servers, their tokens' presence, and their live
+/// connections.
 class McpServerRegistryController extends StateNotifier<McpRegistryState> {
-  McpServerRegistryController({required McpTokenStore tokenStore})
-    : _tokenStore = tokenStore,
-      super(const McpRegistryState()) {
+  McpServerRegistryController({
+    required McpTokenStore tokenStore,
+    McpConnectionFactory? connectionFactory,
+  }) : _tokenStore = tokenStore,
+       _connectionFactory =
+           connectionFactory ??
+           ((config) => McpConnection(config: config)),
+       super(const McpRegistryState()) {
     _ready = load();
   }
 
@@ -89,6 +93,9 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
   static const prefsKey = 'mcp_servers_v1';
 
   final McpTokenStore _tokenStore;
+  final McpConnectionFactory _connectionFactory;
+  final Map<String, McpConnection> _connections = {};
+  final Map<String, int> _generations = {};
   late final Future<void> _ready;
 
   /// Completes when the initial [load] finishes.
@@ -135,6 +142,9 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
     var next = config;
     if (index >= 0 && servers[index].config.endpoint != config.endpoint) {
       next = config.copyWith(enabled: false, consented: false);
+      _nextGeneration(config.id);
+      final connection = _connections.remove(config.id);
+      if (connection != null) await connection.disconnect();
     }
 
     if (clearToken) {
@@ -157,10 +167,197 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
 
   Future<void> delete(String id) async {
     await ready;
+    _nextGeneration(id);
+    final connection = _connections.remove(id);
     final servers = state.servers.where((e) => e.config.id != id).toList();
     await _tokenStore.delete(id);
     await _persist(servers);
     state = state.copyWith(servers: servers);
+    if (connection != null) await connection.disconnect();
+  }
+
+  /// Enables a server (requiring consent the first time) or disables it.
+  ///
+  /// Returns [McpEnableOutcome.disabled] when the server was turned off.
+  Future<McpEnableOutcome> setEnabled(
+    String id, {
+    bool consented = false,
+  }) async {
+    await ready;
+    final index = state.servers.indexWhere((e) => e.config.id == id);
+    if (index < 0) return McpEnableOutcome.notFound;
+    final entry = state.servers[index];
+
+    if (!entry.config.enabled) {
+      if (!entry.config.consented && !consented) {
+        return McpEnableOutcome.needsConsent;
+      }
+      final config = entry.config.copyWith(enabled: true, consented: true);
+      final servers = [...state.servers]..[index] = entry.copyWith(config: config);
+      state = state.copyWith(servers: servers);
+      await _persist(servers);
+      return _connect(id);
+    }
+
+    _nextGeneration(id);
+    final connection = _connections.remove(id);
+    final servers = [...state.servers]
+      ..[index] = entry.copyWith(
+        config: entry.config.copyWith(enabled: false),
+        runtime: const McpServerRuntime.idle(),
+      );
+    state = state.copyWith(servers: servers);
+    await _persist(servers);
+    if (connection != null) await connection.disconnect();
+    return McpEnableOutcome.disabled;
+  }
+
+  /// Reconnects an enabled server whose last attempt failed.
+  Future<void> retry(String id) async {
+    await ready;
+    final index = state.servers.indexWhere((e) => e.config.id == id);
+    if (index < 0 || !state.servers[index].config.enabled) return;
+    _nextGeneration(id);
+    final connection = _connections.remove(id);
+    if (connection != null) await connection.disconnect();
+    await _connect(id);
+  }
+
+  /// Connects every enabled server that has no live connection.
+  ///
+  /// Never throws: a failed server is recorded in its runtime state.
+  Future<void> connectEnabled() async {
+    await ready;
+    for (final entry in [...state.servers]) {
+      if (!entry.config.enabled ||
+          _connections.containsKey(entry.config.id)) {
+        continue;
+      }
+      await _connect(entry.config.id);
+    }
+  }
+
+  /// One-off connection check: connects, lists tools, and disconnects.
+  ///
+  /// Persists nothing. Uses [accessToken] when non-empty, otherwise the stored
+  /// token of [existingId].
+  Future<List<McpTool>> testConnection(
+    Uri endpoint, {
+    String? accessToken,
+    String? existingId,
+  }) async {
+    await ready;
+    var token = accessToken;
+    if ((token == null || token.isEmpty) && existingId != null) {
+      token = await _readTokenSafe(existingId);
+    }
+    final connection = _connectionFactory(
+      McpConnectionConfig(endpoint: endpoint, accessToken: token),
+    );
+    try {
+      await connection.connect();
+      return await connection.listTools();
+    } finally {
+      await connection.disconnect();
+    }
+  }
+
+  /// Calls [toolName] on the live connection of [id]. Phase 3 uses this.
+  Future<McpToolResult> callTool(
+    String id,
+    String toolName, {
+    Map<String, Object?>? arguments,
+  }) async {
+    await ready;
+    final connection = _connections[id];
+    if (connection == null) {
+      throw const McpConnectionException('Not connected to an MCP server.');
+    }
+    return connection.callTool(toolName, arguments: arguments);
+  }
+
+  Future<McpEnableOutcome> _connect(String id) async {
+    final entry = state.servers.firstWhere((e) => e.config.id == id);
+    final generation = _nextGeneration(id);
+    _updateRuntime(
+      id,
+      const McpServerRuntime(state: McpServerConnectionState.connecting),
+    );
+
+    final token = await _readTokenSafe(id);
+    final connection = _connectionFactory(
+      McpConnectionConfig(endpoint: entry.config.endpoint, accessToken: token),
+    );
+
+    try {
+      await connection.connect();
+      final tools = await connection.listTools();
+      if (_generations[id] != generation) {
+        await connection.disconnect();
+        return McpEnableOutcome.disabled;
+      }
+      _connections[id] = connection;
+      _updateRuntime(
+        id,
+        McpServerRuntime(
+          state: McpServerConnectionState.connected,
+          tools: tools,
+        ),
+      );
+      return McpEnableOutcome.connected;
+    } on McpException catch (error) {
+      await connection.disconnect();
+      if (_generations[id] != generation) return McpEnableOutcome.disabled;
+      _updateRuntime(
+        id,
+        McpServerRuntime(
+          state: McpServerConnectionState.failed,
+          error: error.message,
+        ),
+      );
+      return McpEnableOutcome.failed;
+    } catch (_) {
+      await connection.disconnect();
+      if (_generations[id] != generation) return McpEnableOutcome.disabled;
+      _updateRuntime(
+        id,
+        const McpServerRuntime(
+          state: McpServerConnectionState.failed,
+          error: 'Could not reach the MCP server.',
+        ),
+      );
+      return McpEnableOutcome.failed;
+    }
+  }
+
+  void _updateRuntime(String id, McpServerRuntime runtime) {
+    final servers = [...state.servers];
+    final index = servers.indexWhere((e) => e.config.id == id);
+    servers[index] = servers[index].copyWith(runtime: runtime);
+    state = state.copyWith(servers: servers);
+  }
+
+  int _nextGeneration(String id) {
+    final next = (_generations[id] ?? 0) + 1;
+    _generations[id] = next;
+    return next;
+  }
+
+  Future<String?> _readTokenSafe(String id) async {
+    try {
+      return await _tokenStore.read(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final connection in _connections.values) {
+      unawaited(connection.disconnect());
+    }
+    _connections.clear();
+    super.dispose();
   }
 
   Future<bool> _hasToken(String serverId) async {
