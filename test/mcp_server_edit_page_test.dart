@@ -50,6 +50,24 @@ class _MemoryTokenStore implements McpTokenStore {
   Future<bool> hasToken(String serverId) async => _values.containsKey(serverId);
 }
 
+class _ThrowingWriteTokenStore implements McpTokenStore {
+  final _values = <String, String>{};
+
+  @override
+  Future<String?> read(String serverId) async => _values[serverId];
+
+  @override
+  Future<void> write(String serverId, String token) async =>
+      throw StateError('keystore unavailable');
+
+  @override
+  Future<void> delete(String serverId) async =>
+      throw StateError('keystore unavailable');
+
+  @override
+  Future<bool> hasToken(String serverId) async => _values.containsKey(serverId);
+}
+
 class _FakeConnection extends McpConnection {
   _FakeConnection({required super.config, this.tools = const [], this.error});
 
@@ -442,5 +460,79 @@ void main() {
     final server = container.read(mcpServerRegistryProvider).servers.single;
     expect(await tokens.read(server.config.id), 'secret');
     expect(server.hasToken, isTrue);
+  });
+
+  testWidgets('a storage failure on save shows an error and keeps the form '
+      'usable', (tester) async {
+    final container = await _pump(
+      tester,
+      const McpServerEditPage(),
+      tokenStore: _ThrowingWriteTokenStore(),
+    );
+
+    await _fillNewServer(tester);
+    await tester.enterText(find.byKey(_tokenField), 'secret');
+    await tester.tap(find.byKey(_saveButton));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Could not save changes. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.byType(McpServerEditPage), findsOneWidget);
+    final save = tester.widget<FilledButton>(find.byKey(_saveButton));
+    expect(save.onPressed, isNotNull);
+    expect(container.read(mcpServerRegistryProvider).servers, isEmpty);
+  });
+
+  testWidgets(
+    'a storage failure on delete shows an error and keeps the server',
+    (tester) async {
+      final disabled = _config.copyWith(enabled: false, consented: false);
+      SharedPreferences.setMockInitialValues({
+        McpServerRegistryController.prefsKey: jsonEncode([disabled.toJson()]),
+      });
+      final container = await _pump(
+        tester,
+        McpServerEditPage(existing: McpServerEntry(config: disabled)),
+        tokenStore: _ThrowingWriteTokenStore(),
+      );
+
+      await tester.tap(find.byKey(_deleteButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Could not delete the server. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.byType(McpServerEditPage), findsOneWidget);
+      expect(container.read(mcpServerRegistryProvider).servers, hasLength(1));
+    },
+  );
+
+  testWidgets('typing a new token after Remove saved token stores the new '
+      'token', (tester) async {
+    final tokens = _MemoryTokenStore();
+    await tokens.write(_config.id, 'old');
+    SharedPreferences.setMockInitialValues({
+      McpServerRegistryController.prefsKey: jsonEncode([_config.toJson()]),
+    });
+    await _pump(
+      tester,
+      McpServerEditPage(
+        existing: McpServerEntry(config: _config, hasToken: true),
+      ),
+      tokenStore: tokens,
+    );
+
+    await tester.tap(find.byKey(_removeTokenButton));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_tokenField), 'new');
+    await tester.tap(find.byKey(_saveButton));
+    await tester.pumpAndSettle();
+
+    expect(await tokens.read(_config.id), 'new');
   });
 }

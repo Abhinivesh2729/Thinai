@@ -2617,4 +2617,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String mcpDeleteConfirm(String name) {
     return 'Delete $name? Its saved token is removed too.';
   }
+
+  @override
+  String get mcpSaveFailed => 'Could not save changes. Please try again.';
+
+  @override
+  String get mcpDeleteFailed =>
+      'Could not delete the server. Please try again.';
 }

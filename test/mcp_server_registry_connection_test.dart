@@ -460,4 +460,53 @@ void main() {
       );
     },
   );
+
+  test('a disable issued during enable leaves the server off and '
+      'disconnected', () async {
+    await controller.save(config);
+
+    final enabling = controller.setEnabled(config.id, consented: true);
+    final disabling = controller.setEnabled(config.id);
+    await Future.wait([enabling, disabling]);
+
+    final entry = controller.state.servers.single;
+    expect(entry.config.enabled, isFalse);
+    expect(entry.runtime.state, McpServerConnectionState.idle);
+    expect(entry.runtime.tools, isEmpty);
+    expect(factory.connections.where((c) => c.connected), isEmpty);
+  });
+
+  test('a delete issued during enable closes the connection and empties '
+      'the registry', () async {
+    await controller.save(config);
+
+    final enabling = controller.setEnabled(config.id, consented: true);
+    final deleting = controller.delete(config.id);
+    await Future.wait([enabling, deleting]);
+
+    expect(controller.state.servers, isEmpty);
+    expect(
+      factory.connections.every((connection) => connection.connected == false),
+      isTrue,
+    );
+  });
+
+  test('renaming a connected server keeps its live tools', () async {
+    await controller.save(config);
+    factory.create = (config) => FakeConnection(
+      config: config,
+      tools: const [McpTool(name: 'echo')],
+    );
+    await controller.setEnabled(config.id, consented: true);
+
+    await controller.save(
+      controller.state.servers.single.config.copyWith(name: 'Renamed'),
+    );
+
+    final entry = controller.state.servers.single;
+    expect(entry.config.name, 'Renamed');
+    expect(entry.runtime.state, McpServerConnectionState.connected);
+    expect(entry.runtime.tools.map((tool) => tool.name), ['echo']);
+    expect(factory.connections.single.connected, isTrue);
+  });
 }

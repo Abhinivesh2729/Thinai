@@ -35,6 +35,7 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
   var _testFailed = false;
   var _saving = false;
   var _deleting = false;
+  var _error = '';
 
   @override
   void dispose() {
@@ -66,6 +67,7 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
     setState(() {
       _saving = true;
       _endpointError = false;
+      _error = '';
     });
 
     final existing = widget.existing;
@@ -78,25 +80,34 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
     );
     final trimmedToken = _token.text.trim();
     final controller = ref.read(mcpServerRegistryProvider.notifier);
-    await controller.save(
-      config,
-      accessToken: trimmedToken.isEmpty ? null : trimmedToken,
-      clearToken: _removeToken,
-    );
-
-    if (!mounted) return;
-    final needsConsent =
-        existing == null ||
-        (existing.config.endpoint != endpoint && existing.config.enabled);
-    if (needsConsent) {
-      final consented = await showMcpConsentDialog(
-        context,
-        name: name,
-        endpoint: endpoint,
+    try {
+      await controller.save(
+        config,
+        accessToken: trimmedToken.isEmpty ? null : trimmedToken,
+        clearToken: _removeToken && trimmedToken.isEmpty,
       );
-      if (consented) {
-        await controller.setEnabled(config.id, consented: true);
+
+      if (!mounted) return;
+      final needsConsent =
+          existing == null ||
+          (existing.config.endpoint != endpoint && existing.config.enabled);
+      if (needsConsent) {
+        final consented = await showMcpConsentDialog(
+          context,
+          name: name,
+          endpoint: endpoint,
+        );
+        if (consented) {
+          await controller.setEnabled(config.id, consented: true);
+        }
       }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = context.l10n.mcpSaveFailed;
+      });
+      return;
     }
     if (!mounted) return;
     Navigator.pop(context);
@@ -169,10 +180,22 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
     );
     if (confirmed != true) return;
 
-    setState(() => _deleting = true);
-    await ref
-        .read(mcpServerRegistryProvider.notifier)
-        .delete(existing.config.id);
+    setState(() {
+      _deleting = true;
+      _error = '';
+    });
+    try {
+      await ref
+          .read(mcpServerRegistryProvider.notifier)
+          .delete(existing.config.id);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _deleting = false;
+        _error = context.l10n.mcpDeleteFailed;
+      });
+      return;
+    }
     if (!mounted) return;
     Navigator.pop(context);
   }
@@ -266,6 +289,14 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
                       ? Theme.of(context).colorScheme.error
                       : Theme.of(context).colorScheme.primary,
                 ),
+              ),
+            ),
+          if (_error.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _error,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
           const SizedBox(height: 24),

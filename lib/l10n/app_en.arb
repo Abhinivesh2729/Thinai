@@ -1728,5 +1728,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "mcpSaveFailed": "Could not save changes. Please try again.",
+  "mcpDeleteFailed": "Could not delete the server. Please try again."
 }

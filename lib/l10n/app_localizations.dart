@@ -4302,6 +4302,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete {name}? Its saved token is removed too.'**
   String mcpDeleteConfirm(String name);
+
+  /// No description provided for @mcpSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save changes. Please try again.'**
+  String get mcpSaveFailed;
+
+  /// No description provided for @mcpDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the server. Please try again.'**
+  String get mcpDeleteFailed;
 }
 
 class _AppLocalizationsDelegate

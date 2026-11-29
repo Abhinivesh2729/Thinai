@@ -2683,4 +2683,12 @@ class AppLocalizationsTa extends AppLocalizations {
   String mcpDeleteConfirm(String name) {
     return '$name சேவகத்தை நீக்கவா? சேமித்த டோக்கனும் நீக்கப்படும்.';
   }
+
+  @override
+  String get mcpSaveFailed =>
+      'மாற்றங்களைச் சேமிக்க முடியவில்லை. மீண்டும் முயலவும்.';
+
+  @override
+  String get mcpDeleteFailed =>
+      'சேவகத்தை நீக்க முடியவில்லை. மீண்டும் முயலவும்.';
 }

@@ -136,9 +136,11 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
     await ready;
     final servers = [...state.servers];
     final index = servers.indexWhere((e) => e.config.id == config.id);
+    final endpointChanged =
+        index >= 0 && servers[index].config.endpoint != config.endpoint;
 
     var next = config;
-    if (index >= 0 && servers[index].config.endpoint != config.endpoint) {
+    if (endpointChanged) {
       next = config.copyWith(enabled: false, consented: false);
       _nextGeneration(config.id);
       final connection = _connections.remove(config.id);
@@ -152,7 +154,12 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
     }
 
     final hasToken = clearToken ? false : await _hasToken(config.id);
-    final entry = McpServerEntry(config: next, hasToken: hasToken);
+    final McpServerEntry entry;
+    if (endpointChanged || index < 0) {
+      entry = McpServerEntry(config: next, hasToken: hasToken);
+    } else {
+      entry = servers[index].copyWith(config: next, hasToken: hasToken);
+    }
     if (index >= 0) {
       servers[index] = entry;
     } else {
@@ -195,6 +202,12 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
         ..[index] = entry.copyWith(config: config);
       state = state.copyWith(servers: servers);
       await _persist(servers);
+      // A disable or delete may have landed while persisting; do not connect
+      // a server the user has since turned off or removed.
+      final current = state.servers.indexWhere((e) => e.config.id == id);
+      if (current < 0 || !state.servers[current].config.enabled) {
+        return McpEnableOutcome.disabled;
+      }
       return _connect(id);
     }
 
@@ -275,7 +288,9 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
   }
 
   Future<McpEnableOutcome> _connect(String id) async {
-    final entry = state.servers.firstWhere((e) => e.config.id == id);
+    final index = state.servers.indexWhere((e) => e.config.id == id);
+    if (index < 0) return McpEnableOutcome.notFound;
+    final entry = state.servers[index];
     final generation = _nextGeneration(id);
     _updateRuntime(
       id,
@@ -294,7 +309,7 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
       );
       await connection.connect();
       final tools = await connection.listTools();
-      if (_generations[id] != generation) {
+      if (_generations[id] != generation || !_isEnabled(id)) {
         await connection.disconnect();
         return McpEnableOutcome.disabled;
       }
@@ -335,9 +350,13 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
   void _updateRuntime(String id, McpServerRuntime runtime) {
     final servers = [...state.servers];
     final index = servers.indexWhere((e) => e.config.id == id);
+    if (index < 0) return;
     servers[index] = servers[index].copyWith(runtime: runtime);
     state = state.copyWith(servers: servers);
   }
+
+  bool _isEnabled(String id) =>
+      state.servers.any((e) => e.config.id == id && e.config.enabled);
 
   int _nextGeneration(String id) {
     final next = (_generations[id] ?? 0) + 1;
