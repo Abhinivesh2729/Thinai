@@ -2542,4 +2542,79 @@ class AppLocalizationsEn extends AppLocalizations {
   String tamilEvalRules(String rules) {
     return 'Rules: $rules';
   }
+
+  @override
+  String get settingsMcpServers => 'MCP servers';
+
+  @override
+  String get mcpServersEmpty =>
+      'No MCP servers yet. Add one to give the model tools.';
+
+  @override
+  String get mcpAddServer => 'Add server';
+
+  @override
+  String get mcpEditServer => 'Edit server';
+
+  @override
+  String get mcpServerName => 'Name';
+
+  @override
+  String get mcpServerEndpoint => 'Endpoint URL';
+
+  @override
+  String get mcpEndpointInvalid => 'Enter a full http:// or https:// address.';
+
+  @override
+  String get mcpServerToken => 'Access token (optional)';
+
+  @override
+  String get mcpTokenSaved => 'A token is saved. Leave empty to keep it.';
+
+  @override
+  String get mcpTokenRemove => 'Remove saved token';
+
+  @override
+  String get mcpTestConnection => 'Test connection';
+
+  @override
+  String get mcpStatusIdle => 'Not connected';
+
+  @override
+  String get mcpStatusConnecting => 'Connecting…';
+
+  @override
+  String mcpConnectedTools(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools',
+      one: '1 tool',
+    );
+    return 'Connected · $_temp0';
+  }
+
+  @override
+  String get mcpRetry => 'Retry';
+
+  @override
+  String mcpConsentTitle(String name) {
+    return 'Connect to $name?';
+  }
+
+  @override
+  String mcpConsentBody(String endpoint) {
+    return 'Thinai will connect to $endpoint now and whenever the app starts, so its tools can be used. You can turn this off any time.';
+  }
+
+  @override
+  String get mcpConsentConnect => 'Connect';
+
+  @override
+  String get mcpDeleteServer => 'Delete server';
+
+  @override
+  String mcpDeleteConfirm(String name) {
+    return 'Delete $name? Its saved token is removed too.';
+  }
 }
