@@ -16,7 +16,7 @@ abstract class McpTokenStore {
 /// [PlatformException]; callers decide how to degrade.
 class FlutterSecureTokenStore implements McpTokenStore {
   FlutterSecureTokenStore([FlutterSecureStorage? storage])
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
 
@@ -24,8 +24,7 @@ class FlutterSecureTokenStore implements McpTokenStore {
   static String keyFor(String serverId) => 'mcp_token_$serverId';
 
   @override
-  Future<String?> read(String serverId) =>
-      _storage.read(key: keyFor(serverId));
+  Future<String?> read(String serverId) => _storage.read(key: keyFor(serverId));
 
   @override
   Future<void> write(String serverId, String token) =>

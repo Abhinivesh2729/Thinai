@@ -129,16 +129,18 @@ void main() {
     );
   });
 
-  test('enabling without consent reports needsConsent and changes nothing',
-      () async {
-    await controller.save(config);
-    expect(
-      await controller.setEnabled(config.id),
-      McpEnableOutcome.needsConsent,
-    );
-    expect(controller.state.servers.single.config.enabled, isFalse);
-    expect(factory.configs, isEmpty);
-  });
+  test(
+    'enabling without consent reports needsConsent and changes nothing',
+    () async {
+      await controller.save(config);
+      expect(
+        await controller.setEnabled(config.id),
+        McpEnableOutcome.needsConsent,
+      );
+      expect(controller.state.servers.single.config.enabled, isFalse);
+      expect(factory.configs, isEmpty);
+    },
+  );
 
   test('registry state copyWith keeps unreplaced fields', () {
     const state = McpRegistryState(loaded: true);
@@ -153,38 +155,46 @@ void main() {
     );
   });
 
-  test('consented enable connects, lists tools, and exposes them in state',
-      () async {
-    await controller.save(config);
-    factory.create = (config) =>
-        FakeConnection(config: config, tools: const [McpTool(name: 'echo')]);
+  test(
+    'consented enable connects, lists tools, and exposes them in state',
+    () async {
+      await controller.save(config);
+      factory.create = (config) => FakeConnection(
+        config: config,
+        tools: const [McpTool(name: 'echo')],
+      );
 
-    expect(
-      await controller.setEnabled(config.id, consented: true),
-      McpEnableOutcome.connected,
-    );
-    final entry = controller.state.servers.single;
-    expect(entry.config.enabled, isTrue);
-    expect(entry.config.consented, isTrue);
-    expect(entry.runtime.state, McpServerConnectionState.connected);
-    expect(entry.runtime.tools.map((tool) => tool.name), ['echo']);
-    expect(factory.configs.single.endpoint, config.endpoint);
-  });
+      expect(
+        await controller.setEnabled(config.id, consented: true),
+        McpEnableOutcome.connected,
+      );
+      final entry = controller.state.servers.single;
+      expect(entry.config.enabled, isTrue);
+      expect(entry.config.consented, isTrue);
+      expect(entry.runtime.state, McpServerConnectionState.connected);
+      expect(entry.runtime.tools.map((tool) => tool.name), ['echo']);
+      expect(factory.configs.single.endpoint, config.endpoint);
+    },
+  );
 
-  test('a server with zero tools is connected with an empty tool list',
-      () async {
-    await controller.save(config);
-    await controller.setEnabled(config.id, consented: true);
-    final runtime = controller.state.servers.single.runtime;
-    expect(runtime.state, McpServerConnectionState.connected);
-    expect(runtime.tools, isEmpty);
-  });
+  test(
+    'a server with zero tools is connected with an empty tool list',
+    () async {
+      await controller.save(config);
+      await controller.setEnabled(config.id, consented: true);
+      final runtime = controller.state.servers.single.runtime;
+      expect(runtime.state, McpServerConnectionState.connected);
+      expect(runtime.tools, isEmpty);
+    },
+  );
 
   test('a failed connect surfaces the exception message', () async {
     await controller.save(config);
     factory.create = (config) => FakeConnection(
       config: config,
-      connectError: const McpConnectionException('Could not reach the MCP server.'),
+      connectError: const McpConnectionException(
+        'Could not reach the MCP server.',
+      ),
     );
 
     expect(
@@ -255,8 +265,10 @@ void main() {
     );
     await controller.setEnabled(config.id, consented: true);
 
-    factory.create = (config) =>
-        FakeConnection(config: config, tools: const [McpTool(name: 'echo')]);
+    factory.create = (config) => FakeConnection(
+      config: config,
+      tools: const [McpTool(name: 'echo')],
+    );
     await controller.retry(config.id);
 
     final entry = controller.state.servers.single;
@@ -309,21 +321,25 @@ void main() {
     );
   });
 
-  test('testConnection lists tools, persists nothing, and disconnects',
-      () async {
-    factory.create = (config) =>
-        FakeConnection(config: config, tools: const [McpTool(name: 'echo')]);
+  test(
+    'testConnection lists tools, persists nothing, and disconnects',
+    () async {
+      factory.create = (config) => FakeConnection(
+        config: config,
+        tools: const [McpTool(name: 'echo')],
+      );
 
-    final tools = await controller.testConnection(
-      config.endpoint,
-      accessToken: 'secret',
-    );
+      final tools = await controller.testConnection(
+        config.endpoint,
+        accessToken: 'secret',
+      );
 
-    expect(tools.single.name, 'echo');
-    expect(factory.configs.single.accessToken, 'secret');
-    expect(factory.connections.single.disconnected, isTrue);
-    expect(controller.state.servers, isEmpty);
-  });
+      expect(tools.single.name, 'echo');
+      expect(factory.configs.single.accessToken, 'secret');
+      expect(factory.connections.single.disconnected, isTrue);
+      expect(controller.state.servers, isEmpty);
+    },
+  );
 
   test('testConnection with existingId uses the stored token', () async {
     await controller.save(config, accessToken: 'secret');
@@ -409,8 +425,7 @@ void main() {
     expect(factory.connections.single.disconnected, isTrue);
   });
 
-  test('an unreachable real server fails with the user-safe message',
-      () async {
+  test('an unreachable real server fails with the user-safe message', () async {
     final real = McpServerRegistryController(tokenStore: _MemoryTokenStore());
     await real.save(
       config.copyWith(
@@ -427,20 +442,22 @@ void main() {
     expect(runtime.error, isNotEmpty);
   });
 
-  test('a failing token store connects tokenless instead of throwing',
-      () async {
-    final failing = McpServerRegistryController(
-      tokenStore: _FailingTokenStore(),
-      connectionFactory: factory.build,
-    );
-    await failing.save(config.copyWith(enabled: true, consented: true));
+  test(
+    'a failing token store connects tokenless instead of throwing',
+    () async {
+      final failing = McpServerRegistryController(
+        tokenStore: _FailingTokenStore(),
+        connectionFactory: factory.build,
+      );
+      await failing.save(config.copyWith(enabled: true, consented: true));
 
-    await failing.connectEnabled();
+      await failing.connectEnabled();
 
-    expect(factory.configs.single.accessToken, isNull);
-    expect(
-      failing.state.servers.single.runtime.state,
-      McpServerConnectionState.connected,
-    );
-  });
+      expect(factory.configs.single.accessToken, isNull);
+      expect(
+        failing.state.servers.single.runtime.state,
+        McpServerConnectionState.connected,
+      );
+    },
+  );
 }

@@ -99,6 +99,7 @@ Future<ProviderContainer> _pump(
     ),
   );
   await tester.pump();
+  await container.read(mcpServerRegistryProvider.notifier).ready;
   await tester.pump();
   return container;
 }
@@ -363,5 +364,83 @@ void main() {
     await tester.tap(find.text('Connect'));
     await tester.pumpAndSettle();
     expect(result, isTrue);
+  });
+
+  testWidgets('Test connection rejects an invalid endpoint', (tester) async {
+    var built = 0;
+    await _pump(
+      tester,
+      const McpServerEditPage(),
+      factory: (config) {
+        built++;
+        return _FakeConnection(config: config);
+      },
+    );
+
+    await tester.enterText(find.byKey(_endpointField), 'not a url');
+    await tester.tap(find.byKey(_testButton));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Enter a full http:// or https:// address.'),
+      findsOneWidget,
+    );
+    expect(built, 0);
+  });
+
+  testWidgets(
+    'Test connection reports an unreachable server on a generic error',
+    (tester) async {
+      await _pump(
+        tester,
+        const McpServerEditPage(),
+        factory: (config) => throw StateError('boom'),
+      );
+
+      await tester.enterText(
+        find.byKey(_endpointField),
+        'http://127.0.0.1:9999/mcp',
+      );
+      await tester.tap(find.byKey(_testButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not reach the MCP server.'), findsOneWidget);
+    },
+  );
+
+  testWidgets('delete can be cancelled', (tester) async {
+    final disabled = _config.copyWith(enabled: false, consented: false);
+    SharedPreferences.setMockInitialValues({
+      McpServerRegistryController.prefsKey: jsonEncode([disabled.toJson()]),
+    });
+    final container = await _pump(
+      tester,
+      McpServerEditPage(existing: McpServerEntry(config: disabled)),
+    );
+
+    await tester.tap(find.byKey(_deleteButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(container.read(mcpServerRegistryProvider).servers, hasLength(1));
+  });
+
+  testWidgets('saving a new token stores it', (tester) async {
+    final tokens = _MemoryTokenStore();
+    final container = await _pump(
+      tester,
+      const McpServerEditPage(),
+      tokenStore: tokens,
+    );
+
+    await _fillNewServer(tester);
+    await tester.enterText(find.byKey(_tokenField), 'secret');
+    await tester.tap(find.byKey(_saveButton));
+    await tester.pumpAndSettle();
+
+    final server = container.read(mcpServerRegistryProvider).servers.single;
+    expect(await tokens.read(server.config.id), 'secret');
+    expect(server.hasToken, isTrue);
   });
 }

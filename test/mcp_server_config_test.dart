@@ -51,10 +51,8 @@ void main() {
 
   test('missing required fields are rejected', () {
     expect(
-      () => McpServerConfig.fromJson({
-        'name': 'n',
-        'endpoint': 'https://x/mcp',
-      }),
+      () =>
+          McpServerConfig.fromJson({'name': 'n', 'endpoint': 'https://x/mcp'}),
       throwsFormatException,
     );
   });

@@ -142,14 +142,17 @@ void main() {
     expect(await tokens.read(config.id), isNull);
   });
 
-  test('a failing token store reads as hasToken false without throwing', () async {
-    SharedPreferences.setMockInitialValues({
-      McpServerRegistryController.prefsKey: jsonEncode([config.toJson()]),
-    });
-    final broken = McpServerRegistryController(
-      tokenStore: _FailingTokenStore(),
-    );
-    await broken.ready;
-    expect(broken.state.servers.single.hasToken, isFalse);
-  });
+  test(
+    'a failing token store reads as hasToken false without throwing',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        McpServerRegistryController.prefsKey: jsonEncode([config.toJson()]),
+      });
+      final broken = McpServerRegistryController(
+        tokenStore: _FailingTokenStore(),
+      );
+      await broken.ready;
+      expect(broken.state.servers.single.hasToken, isFalse);
+    },
+  );
 }

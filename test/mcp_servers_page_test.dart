@@ -11,6 +11,7 @@ import 'package:local_llm/mcp/mcp_server_registry.dart';
 import 'package:local_llm/mcp/mcp_token_store.dart';
 import 'package:local_llm/mcp/mcp_types.dart';
 import 'package:local_llm/state/providers.dart';
+import 'package:local_llm/ui/pages/mcp_server_edit_page.dart';
 import 'package:local_llm/ui/pages/mcp_servers_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -267,5 +268,24 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text(name), findsOneWidget);
     expect(find.byType(Switch), findsOneWidget);
+  });
+
+  testWidgets('the AppBar Add action opens the edit form', (tester) async {
+    await _pump(tester, servers: [_server('demo', 'Demo')]);
+
+    await tester.tap(find.byTooltip('Add server'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(McpServerEditPage), findsOneWidget);
+  });
+
+  testWidgets('tapping a server row opens its edit form', (tester) async {
+    await _pump(tester, servers: [_server('demo', 'Demo')]);
+
+    await tester.tap(find.text('Demo'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(McpServerEditPage), findsOneWidget);
+    expect(find.text('Edit server'), findsOneWidget);
   });
 }
