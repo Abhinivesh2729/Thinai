@@ -10,9 +10,8 @@ import 'package:local_llm/mcp/mcp_types.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Builds a connection for [config]; tests substitute fakes.
-typedef McpConnectionFactory = McpConnection Function(
-  McpConnectionConfig config,
-);
+typedef McpConnectionFactory =
+    McpConnection Function(McpConnectionConfig config);
 
 /// What [McpServerRegistryController.setEnabled] did.
 enum McpEnableOutcome { connected, failed, needsConsent, notFound, disabled }
@@ -83,8 +82,7 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
     McpConnectionFactory? connectionFactory,
   }) : _tokenStore = tokenStore,
        _connectionFactory =
-           connectionFactory ??
-           ((config) => McpConnection(config: config)),
+           connectionFactory ?? ((config) => McpConnection(config: config)),
        super(const McpRegistryState()) {
     _ready = load();
   }
@@ -193,7 +191,8 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
         return McpEnableOutcome.needsConsent;
       }
       final config = entry.config.copyWith(enabled: true, consented: true);
-      final servers = [...state.servers]..[index] = entry.copyWith(config: config);
+      final servers = [...state.servers]
+        ..[index] = entry.copyWith(config: config);
       state = state.copyWith(servers: servers);
       await _persist(servers);
       return _connect(id);
@@ -229,8 +228,7 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
   Future<void> connectEnabled() async {
     await ready;
     for (final entry in [...state.servers]) {
-      if (!entry.config.enabled ||
-          _connections.containsKey(entry.config.id)) {
+      if (!entry.config.enabled || _connections.containsKey(entry.config.id)) {
         continue;
       }
       await _connect(entry.config.id);
@@ -285,11 +283,15 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
     );
 
     final token = await _readTokenSafe(id);
-    final connection = _connectionFactory(
-      McpConnectionConfig(endpoint: entry.config.endpoint, accessToken: token),
-    );
+    McpConnection? connection;
 
     try {
+      connection = _connectionFactory(
+        McpConnectionConfig(
+          endpoint: entry.config.endpoint,
+          accessToken: token,
+        ),
+      );
       await connection.connect();
       final tools = await connection.listTools();
       if (_generations[id] != generation) {
@@ -306,7 +308,7 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
       );
       return McpEnableOutcome.connected;
     } on McpException catch (error) {
-      await connection.disconnect();
+      await connection?.disconnect();
       if (_generations[id] != generation) return McpEnableOutcome.disabled;
       _updateRuntime(
         id,
@@ -317,7 +319,7 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
       );
       return McpEnableOutcome.failed;
     } catch (_) {
-      await connection.disconnect();
+      await connection?.disconnect();
       if (_generations[id] != generation) return McpEnableOutcome.disabled;
       _updateRuntime(
         id,
