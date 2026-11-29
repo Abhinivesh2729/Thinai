@@ -621,7 +621,10 @@ void main() {
       grants: grants,
     );
 
-    await tester.tap(find.byKey(_deleteButton));
+    final delete = find.byKey(_deleteButton);
+    await tester.ensureVisible(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(delete);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();

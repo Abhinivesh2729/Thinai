@@ -1799,7 +1799,7 @@ class _MessageBubble extends StatelessWidget {
           ),
           // Tools the reply used, said plainly: the results themselves stay in
           // the prompt, where they belong, rather than in the transcript.
-          if (msg.toolRound.isNotEmpty)
+          if (msg.toolRound.any((call) => !call.denied))
             Padding(
               padding: const EdgeInsets.only(left: 16, top: 6, right: 16),
               child: Row(
@@ -1817,7 +1817,8 @@ class _MessageBubble extends StatelessWidget {
                       context.l10n.mcpToolsUsed(
                         {
                           for (final call in msg.toolRound)
-                            '${call.serverName} · ${call.toolName}',
+                            if (!call.denied)
+                              '${call.serverName} · ${call.toolName}',
                         }.join(', '),
                       ),
                       style: TextStyle(

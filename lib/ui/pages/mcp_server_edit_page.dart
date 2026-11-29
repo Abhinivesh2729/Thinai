@@ -325,12 +325,6 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
             child: Text(l10n.commonSave),
           ),
           if (existing != null) ...[
-            const SizedBox(height: 8),
-            TextButton(
-              key: const ValueKey('mcpServer.edit.delete'),
-              onPressed: _deleting ? null : _delete,
-              child: Text(l10n.commonDelete),
-            ),
             const SizedBox(height: 24),
             Text(
               l10n.mcpToolPermissions,
@@ -369,6 +363,12 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
                         .revoke(existing.config.id, tool),
                   ),
                 ),
+            const SizedBox(height: 8),
+            TextButton(
+              key: const ValueKey('mcpServer.edit.delete'),
+              onPressed: _deleting ? null : _delete,
+              child: Text(l10n.commonDelete),
+            ),
           ],
         ],
       ),
