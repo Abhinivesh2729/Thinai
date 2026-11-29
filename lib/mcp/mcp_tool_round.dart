@@ -50,11 +50,13 @@ class McpToolRoundRunner {
     )
     askPermission,
     bool Function()? isCancelled,
+    void Function(ExposedTool tool)? onCalling,
   }) : _registry = registry,
        _bridge = bridge,
        _grants = grants,
        _askPermission = askPermission,
-       _isCancelled = isCancelled ?? (() => false);
+       _isCancelled = isCancelled ?? (() => false),
+       _onCalling = onCalling;
 
   final McpServerRegistryController _registry;
   final McpToolBridge _bridge;
@@ -65,6 +67,7 @@ class McpToolRoundRunner {
   )
   _askPermission;
   final bool Function() _isCancelled;
+  final void Function(ExposedTool tool)? _onCalling;
 
   /// Executes [toolCalls] in order. A cancelled run answers every remaining
   /// call as declined without touching the server.
@@ -118,6 +121,7 @@ class McpToolRoundRunner {
 
     var text = '';
     var isError = false;
+    _onCalling?.call(tool);
     try {
       final result = await _registry.callTool(
         tool.serverId,
