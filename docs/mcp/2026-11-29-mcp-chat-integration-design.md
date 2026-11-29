@@ -23,9 +23,11 @@ tool, so this is the first real tool loop in the app.
 
 ## Goals
 
-1. When any registry server is connected with tools, `_send` passes their
+1. When any registry server is connected with tools **and the active model's
+   chat template supports tools** (read from the GGUF the same way
+   `supportsThinkingToggle` reads `enable_thinking`), `_send` passes their
    schemas to `LlmEngine.chat(tools:, toolChoice: 'auto')` alongside the
-   existing prompt.
+   existing prompt. A model without tool support chats exactly as today.
 2. On `finishReason: 'tool_calls'`, execute each requested call through
    `McpServerRegistryController.callTool`, append the assistant call and one
    `role: 'tool'` message per result, and re-chat. Loop until `'stop'` or a cap
@@ -79,6 +81,12 @@ tool, so this is the first real tool loop in the app.
   `lib/llm/llm_engine.dart`, which imports `fllama` and Flutter.
 - **Persistence idiom.** SharedPreferences JSON arrays, `StateNotifier`
   controllers, providers centralized in `lib/state/providers.dart`.
+- **Tool output is untrusted text.** A server's result — and an exception
+  message that quotes one — can spell control tokens or forge instructions.
+  It takes the same `neutralizeUntrusted` + `fenceUntrusted('TOOL_RESULT', …)`
+  treatment web results already get, plus a model-facing system line saying
+  fenced blocks are data. Raw text is persisted; fencing happens at prompt
+  build so replay stays consistent.
 - **Coverage and l10n** as in Phases 1–2; no tooling changes.
 
 ## Approaches considered
@@ -109,7 +117,10 @@ slugged to `[a-z0-9_]`, server slug uniquified with `_2`, `_3` on collision,
 whole name truncated to a template-safe length. `bridge.specs` yields
 `List<ToolSpec>` (description, `parameters: tool.inputSchema`) and
 `bridge.resolve(exposedName)` routes a returned call back to its server and
-original tool name.
+original tool name. Schema tokens ride outside `messages`, so the page adds
+their estimate to the context budget through a new optional `extraTokens`
+argument on `fitToContext`. The bridge is only built when
+`GenerationSettingsStore.supportsToolCalling(model)` is true.
 
 `ToolSpec` moves from `lib/llm/llm_engine.dart` to `lib/llm/chat_message.dart`
 (the engine-free value-type file), still re-exported by `llm_engine.dart`, so
@@ -127,9 +138,11 @@ arguments (pretty-printed, truncated if huge) with **Deny / Allow once /
 Always allow**. "Always allow" writes the grant; "Allow once" executes without
 persisting; "Deny" executes nothing and returns a declined outcome.
 
-Orphan grants (server deleted) are harmless: keys simply never match. The
-server edit page gains a **Tool permissions** section listing this server's
-granted tools with a revoke action.
+An endpoint change revokes that server's grants (the same reasoning as
+Phase 2's consent reset: the new host was never approved), and deleting a
+server revokes them too — `revokeFor(serverId)`, hooked into the registry's
+`save`/`delete`. The server edit page gains a **Tool permissions** section
+listing this server's granted tools with a revoke action.
 
 ### Round runner — `lib/mcp/mcp_tool_round.dart`
 
@@ -142,9 +155,10 @@ result), resolve the exposed name (unknown → "unknown tool" result, guarding
 model hallucination), check the gate, execute
 `registry.callTool(serverId, tool.name, arguments:)`, and map
 `McpToolResult` to text (`.text`, falling back to compact structured content,
-then a placeholder). Exceptions — `McpException`, a server that disconnected
-mid-round — become user-safe result text with `isError`, fed back to the
-model as valid tool output per Phase 1's rule.
+then a placeholder), truncated to 4,000 characters with a marker. Exceptions —
+`McpException`, a server that disconnected mid-round — become user-safe result
+text with `isError`, fed back to the model as valid tool output per Phase 1's
+rule. All of it reaches the model only after neutralize + fence.
 
 ### Chat page integration — `lib/ui/pages/chat_page.dart`
 
@@ -162,7 +176,9 @@ At the cap, a final tool-less chat forces a plain answer.
 
 `ChatTurn` gains `toolRound: List<ChatToolCall>` (server, tool, exposed name,
 arguments, result text, error/denied flags), serialized beside `content` like
-`sources`. `_promptFrom` moves to `lib/chat/chat_prompt.dart` as a public,
+`sources`. `ChatSessionsController._trimTurns` counts result and argument text
+toward its character budget, so tool output cannot grow history without
+bound. `_promptFrom` moves to `lib/chat/chat_prompt.dart` as a public,
 unit-testable `promptFrom(...)` (existing helpers move with it). For a turn
 with a round it appends one assistant message carrying the turn's text and
 OpenAI-shaped `toolCalls` (stable synthesized ids), then one `role: 'tool'`
@@ -173,8 +189,11 @@ budget trim drops such orphans as a unit.
 
 ### Strings
 
-About ten new EN/TA keys: dialog title/body/actions, arguments label, status
-line, tools-used line, declined/unknown-tool result text.
+New EN/TA keys for everything a person reads: dialog title/body/actions,
+arguments label, status line, tools-used line, grants section. Text the *model*
+sees — declined, unknown tool, failure, truncation markers, the fenced-data
+system line — stays English, engine-free constants like
+`kWebSearchSystemLine`; the UI language never changes what the model is told.
 
 ## Rulings (marked, correctable)
 
@@ -190,6 +209,20 @@ line, tools-used line, declined/unknown-tool result text.
    safety; a toggle is a later refinement if context bloat bites.
 4. **Deny is a tool result, not an abort:** the model sees the decline and can
    answer without the tool.
+
+### Builder-check decisions
+
+5. **Untrusted tool output** is neutralized and fenced as `TOOL_RESULT` at
+   prompt build, raw text persisted; a system line declares fenced blocks data.
+6. **Result cap** is 4,000 characters each with a truncation marker; schema
+   tokens go into the budget via `extraTokens`; session trimming counts stored
+   results and arguments.
+7. **Tool support is gated on the model's template**; unsupported templates
+   pass no tools and behave exactly as before. Cost if wrong: an unusually
+   templated tool-capable model simply misses out until the check widens.
+8. **Endpoint changes and server deletion revoke grants**, matching the
+   consent reset.
+9. **Model-facing result strings stay English**; only UI copy is bilingual.
 
 ## Risks
 
