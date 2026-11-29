@@ -18,6 +18,7 @@ import '../llm/llm_engine.dart';
 import '../mcp/mcp_connection.dart';
 import '../mcp/mcp_server_registry.dart';
 import '../mcp/mcp_token_store.dart';
+import '../mcp/mcp_tool_grants.dart';
 import '../models_repo/benchmark_store.dart';
 import '../models_repo/catalog.dart';
 import '../models_repo/device_profile.dart';
@@ -1439,6 +1440,12 @@ final mcpServerRegistryProvider =
         tokenStore: ref.watch(mcpTokenStoreProvider),
         connectionFactory: ref.watch(mcpConnectionFactoryProvider),
       ),
+    );
+
+/// Per-tool permissions the user granted with "Always allow".
+final mcpToolGrantsProvider =
+    StateNotifierProvider<McpToolGrantsController, Set<String>>(
+      (ref) => McpToolGrantsController(),
     );
 
 /// Restores session state at launch.
