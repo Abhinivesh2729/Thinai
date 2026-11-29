@@ -67,6 +67,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('அமைப்புகள்'), findsOneWidget);
       expect(find.text('தோற்றம்'), findsOneWidget);
+      expect(find.text('MCP சேவகங்கள்'), findsOneWidget);
       expect(find.text('அமைப்பு செய்தி'), findsOneWidget);
       expect(find.text('பற்றி & உதவி'), findsOneWidget);
       expect(find.text('Appearance'), findsNothing);
