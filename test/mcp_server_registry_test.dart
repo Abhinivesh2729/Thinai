@@ -87,6 +87,27 @@ void main() {
     expect(broken.state.servers, isEmpty);
   });
 
+  test('one bad record is skipped instead of wiping the registry', () async {
+    final good2 = McpServerConfig(
+      id: 'server-2',
+      name: 'Other',
+      endpoint: Uri.parse('https://other.example/mcp'),
+    );
+    SharedPreferences.setMockInitialValues({
+      McpServerRegistryController.prefsKey: jsonEncode([
+        config.toJson(),
+        {'id': 'broken', 'name': 42, 'endpoint': 'http://x/mcp'},
+        good2.toJson(),
+      ]),
+    });
+    final mixed = McpServerRegistryController(tokenStore: tokens);
+    await mixed.ready; // must not throw
+    expect(
+      mixed.state.servers.map((e) => e.config.id),
+      ['server-1', 'server-2'],
+    );
+  });
+
   test('save persists configs without secrets and marks hasToken', () async {
     await controller.save(config, accessToken: 'secret');
 

@@ -107,10 +107,14 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
       try {
         final decoded = jsonDecode(raw);
         if (decoded is List) {
-          configs = decoded
-              .whereType<Map<String, Object?>>()
-              .map(McpServerConfig.fromJson)
-              .toList();
+          for (final item in decoded) {
+            if (item is! Map<String, Object?>) continue;
+            try {
+              configs.add(McpServerConfig.fromJson(item));
+            } on FormatException {
+              continue;
+            }
+          }
         }
       } on FormatException {
         configs = [];
