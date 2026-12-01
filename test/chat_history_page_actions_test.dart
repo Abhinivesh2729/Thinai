@@ -256,6 +256,23 @@ void main() {
       expect(find.text('Delete this chat?'), findsOneWidget);
     });
 
+    testWidgets('a swipe deletes after one confirmation', (tester) async {
+      final container = await _pump(tester, chats);
+
+      await tester.drag(find.text('Alpha'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Delete this chat?'),
+        findsNothing,
+        reason: 'no second prompt',
+      );
+      final left = container.read(chatSessionsProvider).conversations;
+      expect(left.map((c) => c.id), ['b']);
+    });
+
     testWidgets('declining a swipe puts the row back', (tester) async {
       final container = await _pump(tester, chats);
 
