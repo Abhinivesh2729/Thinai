@@ -135,6 +135,26 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  testWidgets('rejects a remote http endpoint with the local-only message', (
+    tester,
+  ) async {
+    final container = await _pump(tester, const McpServerEditPage());
+
+    await tester.enterText(find.byKey(_nameField), 'Demo');
+    await tester.enterText(
+      find.byKey(_endpointField),
+      'http://example.com/mcp',
+    );
+    await tester.tap(find.byKey(_saveButton));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('http:// is only for local servers. Use https:// for remote addresses.'),
+      findsOneWidget,
+    );
+    expect(container.read(mcpServerRegistryProvider).servers, isEmpty);
+  });
+
   testWidgets('rejects an empty name and a non-http endpoint', (tester) async {
     final container = await _pump(tester, const McpServerEditPage());
 
@@ -382,6 +402,92 @@ void main() {
     await tester.tap(find.text('Connect'));
     await tester.pumpAndSettle();
     expect(result, isTrue);
+  });
+
+  testWidgets('consent dialog warns about cleartext http when a token is set', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showMcpConsentDialog(
+                context,
+                name: 'Demo',
+                endpoint: Uri.parse('http://192.168.1.10:9999/mcp'),
+                hasToken: true,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'This connection is not encrypted (http). A token sent here could be read on the network.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('consent dialog hides the cleartext warning without a token', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showMcpConsentDialog(
+                context,
+                name: 'Demo',
+                endpoint: Uri.parse('http://192.168.1.10:9999/mcp'),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'This connection is not encrypted (http). A token sent here could be read on the network.',
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('Test connection rejects a remote http endpoint', (tester) async {
+    var built = 0;
+    await _pump(
+      tester,
+      const McpServerEditPage(),
+      factory: (config) {
+        built++;
+        return _FakeConnection(config: config);
+      },
+    );
+
+    await tester.enterText(
+      find.byKey(_endpointField),
+      'http://example.com/mcp',
+    );
+    await tester.tap(find.byKey(_testButton));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('http:// is only for local servers. Use https:// for remote addresses.'),
+      findsOneWidget,
+    );
+    expect(built, 0);
   });
 
   testWidgets('Test connection rejects an invalid endpoint', (tester) async {

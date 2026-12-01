@@ -2566,6 +2566,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpEndpointInvalid => 'Enter a full http:// or https:// address.';
 
   @override
+  String get mcpEndpointRemoteHttp =>
+      'http:// is only for local servers. Use https:// for remote addresses.';
+
+  @override
   String get mcpServerToken => 'Access token (optional)';
 
   @override
@@ -2606,6 +2610,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String mcpConsentBody(String endpoint) {
     return 'Thinai will connect to $endpoint now and whenever the app starts, so its tools can be used. You can turn this off any time.';
   }
+
+  @override
+  String get mcpConsentCleartextWarning =>
+      'This connection is not encrypted (http). A token sent here could be read on the network.';
 
   @override
   String get mcpConsentConnect => 'Connect';

@@ -149,6 +149,7 @@ class _ServerTile extends ConsumerWidget {
       context,
       name: entry.config.name,
       endpoint: entry.config.endpoint,
+      hasToken: entry.hasToken,
     );
     if (consented) {
       await controller.setEnabled(entry.config.id, consented: true);

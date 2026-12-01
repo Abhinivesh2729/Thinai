@@ -30,6 +30,7 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
 
   var _removeToken = false;
   var _endpointError = false;
+  var _endpointRemoteHttp = false;
   var _testing = false;
   var _testResult = '';
   var _testFailed = false;
@@ -47,19 +48,34 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
   }
 
   /// Parses the endpoint field, or null when it is not a usable address.
+  ///
+  /// Plain http is only accepted for local hosts (loopback, LAN, `.local`);
+  /// remote http addresses return null so the form shows the local-only error.
   Uri? _parseEndpoint() {
     final uri = Uri.tryParse(_endpoint.text.trim());
     if (uri == null) return null;
     if (uri.scheme != 'http' && uri.scheme != 'https') return null;
     if (uri.host.isEmpty) return null;
+    if (!isAllowedMcpEndpoint(uri)) return null;
     return uri;
+  }
+
+  /// Whether the endpoint field holds a well-formed remote http address.
+  bool _isRemoteHttpEndpoint() {
+    final uri = Uri.tryParse(_endpoint.text.trim());
+    if (uri == null) return false;
+    if (uri.scheme != 'http' || uri.host.isEmpty) return false;
+    return !isLocalMcpHost(uri.host);
   }
 
   Future<void> _save() async {
     final name = _name.text.trim();
     final endpoint = _parseEndpoint();
     if (name.isEmpty || endpoint == null) {
-      setState(() => _endpointError = endpoint == null);
+      setState(() {
+        _endpointError = endpoint == null;
+        _endpointRemoteHttp = endpoint == null && _isRemoteHttpEndpoint();
+      });
       if (name.isEmpty) _nameFocus.requestFocus();
       return;
     }
@@ -67,6 +83,7 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
     setState(() {
       _saving = true;
       _endpointError = false;
+      _endpointRemoteHttp = false;
       _error = '';
     });
 
@@ -92,10 +109,13 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
           existing == null ||
           (existing.config.endpoint != endpoint && existing.config.enabled);
       if (needsConsent) {
+        final hasToken =
+            (existing?.hasToken ?? false) || trimmedToken.isNotEmpty;
         final consented = await showMcpConsentDialog(
           context,
           name: name,
           endpoint: endpoint,
+          hasToken: hasToken,
         );
         if (consented) {
           await controller.setEnabled(config.id, consented: true);
@@ -116,13 +136,17 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
   Future<void> _test() async {
     final endpoint = _parseEndpoint();
     if (endpoint == null) {
-      setState(() => _endpointError = true);
+      setState(() {
+        _endpointError = true;
+        _endpointRemoteHttp = _isRemoteHttpEndpoint();
+      });
       return;
     }
 
     setState(() {
       _testing = true;
       _endpointError = false;
+      _endpointRemoteHttp = false;
       _testResult = '';
       _testFailed = false;
     });
@@ -234,11 +258,20 @@ class _McpServerEditPageState extends ConsumerState<McpServerEditPage> {
             autocorrect: false,
             textInputAction: TextInputAction.next,
             onChanged: (_) {
-              if (_endpointError) setState(() => _endpointError = false);
+              if (_endpointError) {
+                setState(() {
+                  _endpointError = false;
+                  _endpointRemoteHttp = false;
+                });
+              }
             },
             decoration: InputDecoration(
               labelText: l10n.mcpServerEndpoint,
-              errorText: _endpointError ? l10n.mcpEndpointInvalid : null,
+              errorText: _endpointError
+                  ? (_endpointRemoteHttp
+                        ? l10n.mcpEndpointRemoteHttp
+                        : l10n.mcpEndpointInvalid)
+                  : null,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
               ),

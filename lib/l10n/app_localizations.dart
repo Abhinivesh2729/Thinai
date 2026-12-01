@@ -4225,6 +4225,12 @@ abstract class AppLocalizations {
   /// **'Enter a full http:// or https:// address.'**
   String get mcpEndpointInvalid;
 
+  /// No description provided for @mcpEndpointRemoteHttp.
+  ///
+  /// In en, this message translates to:
+  /// **'http:// is only for local servers. Use https:// for remote addresses.'**
+  String get mcpEndpointRemoteHttp;
+
   /// No description provided for @mcpServerToken.
   ///
   /// In en, this message translates to:
@@ -4284,6 +4290,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Thinai will connect to {endpoint} now and whenever the app starts, so its tools can be used. You can turn this off any time.'**
   String mcpConsentBody(String endpoint);
+
+  /// No description provided for @mcpConsentCleartextWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This connection is not encrypted (http). A token sent here could be read on the network.'**
+  String get mcpConsentCleartextWarning;
 
   /// No description provided for @mcpConsentConnect.
   ///

@@ -2631,6 +2631,10 @@ class AppLocalizationsTa extends AppLocalizations {
       'முழு http:// அல்லது https:// முகவரியை உள்ளிடவும்.';
 
   @override
+  String get mcpEndpointRemoteHttp =>
+      'http:// உள்ளூர் சேவகங்களுக்கு மட்டும். தொலை முகவரிகளுக்கு https:// பயன்படுத்தவும்.';
+
+  @override
   String get mcpServerToken => 'அணுகல் டோக்கன் (விருப்பம்)';
 
   @override
@@ -2672,6 +2676,10 @@ class AppLocalizationsTa extends AppLocalizations {
   String mcpConsentBody(String endpoint) {
     return 'Thinai இப்போதும், ஒவ்வொரு முறை செயலி தொடங்கும்போதும் $endpoint சேவகத்துடன் இணைந்து அதன் கருவிகளைப் பயன்படுத்தும். எப்போது வேண்டுமானாலும் இதை நிறுத்தலாம்.';
   }
+
+  @override
+  String get mcpConsentCleartextWarning =>
+      'இந்த இணைப்பு மறையாக்கப்படவில்லை (http). இங்கே அனுப்பும் token நெட்வொர்க்கில் படிக்கப்படலாம்.';
 
   @override
   String get mcpConsentConnect => 'இணை';

@@ -1688,6 +1688,7 @@
   "mcpServerName": "Name",
   "mcpServerEndpoint": "Endpoint URL",
   "mcpEndpointInvalid": "Enter a full http:// or https:// address.",
+  "mcpEndpointRemoteHttp": "http:// is only for local servers. Use https:// for remote addresses.",
   "mcpServerToken": "Access token (optional)",
   "mcpTokenSaved": "A token is saved. Leave empty to keep it.",
   "mcpTokenRemove": "Remove saved token",
@@ -1712,6 +1713,7 @@
     }
   },
   "mcpConsentBody": "Thinai will connect to {endpoint} now and whenever the app starts, so its tools can be used. You can turn this off any time.",
+  "mcpConsentCleartextWarning": "This connection is not encrypted (http). A token sent here could be read on the network.",
   "@mcpConsentBody": {
     "placeholders": {
       "endpoint": {
