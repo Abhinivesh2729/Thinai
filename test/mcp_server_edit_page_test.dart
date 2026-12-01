@@ -149,7 +149,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('http:// is only for local servers. Use https:// for remote addresses.'),
+      find.text(
+        'http:// is only for local servers. Use https:// for remote addresses.',
+      ),
       findsOneWidget,
     );
     expect(container.read(mcpServerRegistryProvider).servers, isEmpty);
@@ -484,7 +486,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('http:// is only for local servers. Use https:// for remote addresses.'),
+      find.text(
+        'http:// is only for local servers. Use https:// for remote addresses.',
+      ),
       findsOneWidget,
     );
     expect(built, 0);

@@ -18,8 +18,7 @@ Future<bool> showMcpConsentDialog(
     context: context,
     builder: (context) {
       final l10n = context.l10n;
-      final showCleartextWarning =
-          hasToken && endpoint.scheme == 'http';
+      final showCleartextWarning = hasToken && endpoint.scheme == 'http';
       return AlertDialog(
         title: Text(l10n.mcpConsentTitle(name)),
         content: Column(

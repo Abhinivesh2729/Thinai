@@ -102,10 +102,10 @@ void main() {
     });
     final mixed = McpServerRegistryController(tokenStore: tokens);
     await mixed.ready; // must not throw
-    expect(
-      mixed.state.servers.map((e) => e.config.id),
-      ['server-1', 'server-2'],
-    );
+    expect(mixed.state.servers.map((e) => e.config.id), [
+      'server-1',
+      'server-2',
+    ]);
   });
 
   test('save persists configs without secrets and marks hasToken', () async {
