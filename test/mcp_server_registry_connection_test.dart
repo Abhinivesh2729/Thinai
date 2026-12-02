@@ -27,6 +27,9 @@ class _MemoryTokenStore implements McpTokenStore {
 
   @override
   Future<bool> hasToken(String serverId) async => values.containsKey(serverId);
+
+  @override
+  Future<Set<String>> serverIds() async => values.keys.toSet();
 }
 
 class _FailingTokenStore implements McpTokenStore {
@@ -44,6 +47,10 @@ class _FailingTokenStore implements McpTokenStore {
 
   @override
   Future<bool> hasToken(String serverId) async =>
+      throw StateError('keystore unavailable');
+
+  @override
+  Future<Set<String>> serverIds() async =>
       throw StateError('keystore unavailable');
 }
 

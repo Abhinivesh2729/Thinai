@@ -8,6 +8,9 @@ abstract class McpTokenStore {
   Future<void> write(String serverId, String token);
   Future<void> delete(String serverId);
   Future<bool> hasToken(String serverId);
+
+  /// Ids that currently have a stored token.
+  Future<Set<String>> serverIds();
 }
 
 /// [McpTokenStore] backed by the platform keystore (Android) or keychain (iOS).
@@ -20,8 +23,10 @@ class FlutterSecureTokenStore implements McpTokenStore {
 
   final FlutterSecureStorage _storage;
 
+  static const keyPrefix = 'mcp_token_';
+
   /// Key under which [serverId]'s token is stored.
-  static String keyFor(String serverId) => 'mcp_token_$serverId';
+  static String keyFor(String serverId) => '$keyPrefix$serverId';
 
   @override
   Future<String?> read(String serverId) => _storage.read(key: keyFor(serverId));
@@ -37,4 +42,13 @@ class FlutterSecureTokenStore implements McpTokenStore {
   @override
   Future<bool> hasToken(String serverId) =>
       _storage.containsKey(key: keyFor(serverId));
+
+  @override
+  Future<Set<String>> serverIds() async {
+    final all = await _storage.readAll();
+    return {
+      for (final key in all.keys)
+        if (key.startsWith(keyPrefix)) key.substring(keyPrefix.length),
+    };
+  }
 }

@@ -23,6 +23,13 @@ class _ThrowingPlatform extends TestFlutterSecureStoragePlatform {
   }) async {
     throw PlatformException(code: 'write_failed');
   }
+
+  @override
+  Future<Map<String, String>> readAll({
+    required Map<String, String> options,
+  }) async {
+    throw PlatformException(code: 'read_failed');
+  }
 }
 
 void main() {
@@ -61,6 +68,19 @@ void main() {
     FlutterSecureStoragePlatform.instance = _ThrowingPlatform({});
     expect(store.read('abc'), throwsA(isA<PlatformException>()));
     expect(store.write('abc', 'secret'), throwsA(isA<PlatformException>()));
+  });
+
+  test('serverIds returns unprefixed ids and ignores other keys', () async {
+    await store.write('abc', 'secret');
+    await store.write('def', 'secret2');
+    data['api_token_xyz'] = 'other-secret';
+    expect(await store.serverIds(), {'abc', 'def'});
+    expect(data['api_token_xyz'], 'other-secret');
+  });
+
+  test('serverIds propagates storage failures', () async {
+    FlutterSecureStoragePlatform.instance = _ThrowingPlatform({});
+    expect(store.serverIds(), throwsA(isA<PlatformException>()));
   });
 
   test('the default constructor builds a store', () {

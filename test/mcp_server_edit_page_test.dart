@@ -48,6 +48,9 @@ class _MemoryTokenStore implements McpTokenStore {
 
   @override
   Future<bool> hasToken(String serverId) async => _values.containsKey(serverId);
+
+  @override
+  Future<Set<String>> serverIds() async => _values.keys.toSet();
 }
 
 class _ThrowingWriteTokenStore implements McpTokenStore {
@@ -66,6 +69,9 @@ class _ThrowingWriteTokenStore implements McpTokenStore {
 
   @override
   Future<bool> hasToken(String serverId) async => _values.containsKey(serverId);
+
+  @override
+  Future<Set<String>> serverIds() async => _values.keys.toSet();
 }
 
 class _FakeConnection extends McpConnection {
