@@ -103,10 +103,12 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(prefsKey);
     var configs = <McpServerConfig>[];
+    var trustedList = false;
     if (raw != null) {
       try {
         final decoded = jsonDecode(raw);
         if (decoded is List) {
+          trustedList = true;
           for (final item in decoded) {
             if (item is! Map<String, Object?>) continue;
             try {
@@ -118,6 +120,18 @@ class McpServerRegistryController extends StateNotifier<McpRegistryState> {
         }
       } on FormatException {
         configs = [];
+      }
+    }
+
+    if (trustedList) {
+      try {
+        final known = {for (final config in configs) config.id};
+        for (final id in await _tokenStore.serverIds()) {
+          if (!known.contains(id)) await _tokenStore.delete(id);
+        }
+      } catch (_) {
+        // Best effort: a locked or reset keystore leaves orphans behind but
+        // must never stop the registry from loading.
       }
     }
 

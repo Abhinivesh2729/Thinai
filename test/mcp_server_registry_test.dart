@@ -183,4 +183,57 @@ void main() {
       expect(broken.state.servers.single.hasToken, isFalse);
     },
   );
+
+  test('load deletes tokens that have no matching stored server', () async {
+    await controller.ready;
+    SharedPreferences.setMockInitialValues({
+      McpServerRegistryController.prefsKey: jsonEncode([config.toJson()]),
+    });
+    final localTokens = _MemoryTokenStore();
+    localTokens.values['server-1'] = 'keep';
+    localTokens.values['gone'] = 'orphan';
+    final c = McpServerRegistryController(tokenStore: localTokens);
+    await c.ready;
+    expect(localTokens.values, {'server-1': 'keep'});
+  });
+
+  test('load deletes the token of a record skipped as invalid', () async {
+    await controller.ready;
+    SharedPreferences.setMockInitialValues({
+      McpServerRegistryController.prefsKey: jsonEncode([
+        config.toJson(),
+        {'id': 'broken', 'name': 'Bad', 'endpoint': 'nope'},
+      ]),
+    });
+    final localTokens = _MemoryTokenStore();
+    localTokens.values['server-1'] = 'keep';
+    localTokens.values['broken'] = 'orphan';
+    final c = McpServerRegistryController(tokenStore: localTokens);
+    await c.ready;
+    expect(c.state.servers.single.config.id, 'server-1');
+    expect(localTokens.values, {'server-1': 'keep'});
+  });
+
+  test('corrupt top-level JSON keeps every token', () async {
+    await controller.ready;
+    SharedPreferences.setMockInitialValues({
+      McpServerRegistryController.prefsKey: '{not json',
+    });
+    final localTokens = _MemoryTokenStore();
+    localTokens.values['maybe-still-real'] = 'secret';
+    final c = McpServerRegistryController(tokenStore: localTokens);
+    await c.ready;
+    expect(c.state.servers, isEmpty);
+    expect(localTokens.values, {'maybe-still-real': 'secret'});
+  });
+
+  test('a token store that cannot enumerate does not break load', () async {
+    SharedPreferences.setMockInitialValues({
+      McpServerRegistryController.prefsKey: jsonEncode([config.toJson()]),
+    });
+    final c = McpServerRegistryController(tokenStore: _FailingTokenStore());
+    await c.ready;
+    expect(c.state.loaded, isTrue);
+    expect(c.state.servers.single.config.id, 'server-1');
+  });
 }
