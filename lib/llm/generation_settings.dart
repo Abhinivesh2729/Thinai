@@ -220,6 +220,14 @@ class GenerationSettingsStore {
   /// times; later calls wait on the first.
   Future<void> ensureLoaded() => _loading ??= _load();
 
+  /// Forgets the memoised settings read.
+  ///
+  /// Widget tests share this singleton while each `testWidgets` runs in its own
+  /// fake-async zone; a future completed in one zone does not resume in the
+  /// next, so a second test would wait forever on the cached one.
+  @visibleForTesting
+  void resetLoadingForTesting() => _loading = null;
+
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -291,6 +299,18 @@ class GenerationSettingsStore {
   Future<bool> supportsThinkingToggle(LocalModel model) async {
     final template = await readGgufChatTemplate(model.path);
     return template != null && template.contains('enable_thinking');
+  }
+
+  /// Whether [model]'s chat template can render tool definitions and calls.
+  ///
+  /// Templates opt in by reading a `tools` variable or by spelling a
+  /// `tool_call` marker; without one there is nowhere to put the schemas and
+  /// no way for the model to answer with a call, so those models keep the
+  /// plain chat path.
+  Future<bool> supportsToolCalling(LocalModel model) async {
+    final template = await readGgufChatTemplate(model.path);
+    return template != null &&
+        (template.contains('tool_call') || template.contains('tools'));
   }
 
   /// The context cap for [model] on this phone.

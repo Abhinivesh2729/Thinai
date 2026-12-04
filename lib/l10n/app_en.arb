@@ -1680,5 +1680,94 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settingsMcpServers": "MCP servers",
+  "mcpServersEmpty": "No MCP servers yet. Add one to give the model tools.",
+  "mcpAddServer": "Add server",
+  "mcpEditServer": "Edit server",
+  "mcpServerName": "Name",
+  "mcpServerEndpoint": "Endpoint URL",
+  "mcpEndpointInvalid": "Enter a full http:// or https:// address.",
+  "mcpServerToken": "Access token (optional)",
+  "mcpTokenSaved": "A token is saved. Leave empty to keep it.",
+  "mcpTokenRemove": "Remove saved token",
+  "mcpTestConnection": "Test connection",
+  "mcpStatusIdle": "Not connected",
+  "mcpStatusConnecting": "Connecting…",
+  "mcpConnectedTools": "Connected · {count, plural, =1{1 tool} other{{count} tools}}",
+  "@mcpConnectedTools": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "mcpRetry": "Retry",
+  "mcpConsentTitle": "Connect to {name}?",
+  "@mcpConsentTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpConsentBody": "Thinai will connect to {endpoint} now and whenever the app starts, so its tools can be used. You can turn this off any time.",
+  "@mcpConsentBody": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpConsentConnect": "Connect",
+  "mcpToolPermissionTitle": "Allow this tool?",
+  "mcpToolPermissionBody": "{tool} on {server} wants to run with these arguments:",
+  "@mcpToolPermissionBody": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      },
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpToolPermissionArguments": "Arguments",
+  "mcpToolPermissionDeny": "Deny",
+  "mcpToolPermissionAllowOnce": "Allow once",
+  "mcpToolPermissionAlwaysAllow": "Always allow",
+  "mcpToolCalling": "Calling {tool} on {server}…",
+  "@mcpToolCalling": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      },
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpToolsUsed": "Used {tools}",
+  "@mcpToolsUsed": {
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpToolPermissions": "Tool permissions",
+  "mcpToolPermissionsHint": "Tools allowed without asking. Revoke one to be asked again.",
+  "mcpNoToolGrants": "No tools allowed yet.",
+  "mcpRevokeGrant": "Revoke permission",
+  "mcpDeleteServer": "Delete server",
+  "mcpDeleteConfirm": "Delete {name}? Its saved token is removed too.",
+  "@mcpDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpSaveFailed": "Could not save changes. Please try again.",
+  "mcpDeleteFailed": "Could not delete the server. Please try again."
 }

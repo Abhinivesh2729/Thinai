@@ -2542,4 +2542,129 @@ class AppLocalizationsEn extends AppLocalizations {
   String tamilEvalRules(String rules) {
     return 'Rules: $rules';
   }
+
+  @override
+  String get settingsMcpServers => 'MCP servers';
+
+  @override
+  String get mcpServersEmpty =>
+      'No MCP servers yet. Add one to give the model tools.';
+
+  @override
+  String get mcpAddServer => 'Add server';
+
+  @override
+  String get mcpEditServer => 'Edit server';
+
+  @override
+  String get mcpServerName => 'Name';
+
+  @override
+  String get mcpServerEndpoint => 'Endpoint URL';
+
+  @override
+  String get mcpEndpointInvalid => 'Enter a full http:// or https:// address.';
+
+  @override
+  String get mcpServerToken => 'Access token (optional)';
+
+  @override
+  String get mcpTokenSaved => 'A token is saved. Leave empty to keep it.';
+
+  @override
+  String get mcpTokenRemove => 'Remove saved token';
+
+  @override
+  String get mcpTestConnection => 'Test connection';
+
+  @override
+  String get mcpStatusIdle => 'Not connected';
+
+  @override
+  String get mcpStatusConnecting => 'Connecting…';
+
+  @override
+  String mcpConnectedTools(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools',
+      one: '1 tool',
+    );
+    return 'Connected · $_temp0';
+  }
+
+  @override
+  String get mcpRetry => 'Retry';
+
+  @override
+  String mcpConsentTitle(String name) {
+    return 'Connect to $name?';
+  }
+
+  @override
+  String mcpConsentBody(String endpoint) {
+    return 'Thinai will connect to $endpoint now and whenever the app starts, so its tools can be used. You can turn this off any time.';
+  }
+
+  @override
+  String get mcpConsentConnect => 'Connect';
+
+  @override
+  String get mcpToolPermissionTitle => 'Allow this tool?';
+
+  @override
+  String mcpToolPermissionBody(String tool, String server) {
+    return '$tool on $server wants to run with these arguments:';
+  }
+
+  @override
+  String get mcpToolPermissionArguments => 'Arguments';
+
+  @override
+  String get mcpToolPermissionDeny => 'Deny';
+
+  @override
+  String get mcpToolPermissionAllowOnce => 'Allow once';
+
+  @override
+  String get mcpToolPermissionAlwaysAllow => 'Always allow';
+
+  @override
+  String mcpToolCalling(String tool, String server) {
+    return 'Calling $tool on $server…';
+  }
+
+  @override
+  String mcpToolsUsed(String tools) {
+    return 'Used $tools';
+  }
+
+  @override
+  String get mcpToolPermissions => 'Tool permissions';
+
+  @override
+  String get mcpToolPermissionsHint =>
+      'Tools allowed without asking. Revoke one to be asked again.';
+
+  @override
+  String get mcpNoToolGrants => 'No tools allowed yet.';
+
+  @override
+  String get mcpRevokeGrant => 'Revoke permission';
+
+  @override
+  String get mcpDeleteServer => 'Delete server';
+
+  @override
+  String mcpDeleteConfirm(String name) {
+    return 'Delete $name? Its saved token is removed too.';
+  }
+
+  @override
+  String get mcpSaveFailed => 'Could not save changes. Please try again.';
+
+  @override
+  String get mcpDeleteFailed =>
+      'Could not delete the server. Please try again.';
 }
