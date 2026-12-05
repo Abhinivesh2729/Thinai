@@ -15,6 +15,9 @@ import '../l10n/l10n.dart';
 import '../llm/generation_settings.dart';
 import '../llm/gpu_support.dart';
 import '../llm/llm_engine.dart';
+import '../mcp/mcp_connection.dart';
+import '../mcp/mcp_server_registry.dart';
+import '../mcp/mcp_token_store.dart';
 import '../models_repo/benchmark_store.dart';
 import '../models_repo/catalog.dart';
 import '../models_repo/device_profile.dart';
@@ -1417,6 +1420,27 @@ final savedServerPortProvider = FutureProvider<int>((ref) async {
 
 // ─── startup ────────────────────────────────────────────────────────────────
 
+/// Where MCP server tokens are stored: platform secure storage, never
+/// SharedPreferences.
+final mcpTokenStoreProvider = Provider<McpTokenStore>(
+  (ref) => FlutterSecureTokenStore(),
+);
+
+/// Builds live connections; tests substitute a fake.
+final mcpConnectionFactoryProvider = Provider<McpConnectionFactory>(
+  (ref) =>
+      (config) => McpConnection(config: config),
+);
+
+/// Configured MCP servers and their live connections.
+final mcpServerRegistryProvider =
+    StateNotifierProvider<McpServerRegistryController, McpRegistryState>(
+      (ref) => McpServerRegistryController(
+        tokenStore: ref.watch(mcpTokenStoreProvider),
+        connectionFactory: ref.watch(mcpConnectionFactoryProvider),
+      ),
+    );
+
 /// Restores session state at launch.
 ///
 /// Runs once, behind the splash screen. Two jobs:
@@ -1472,7 +1496,19 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
   // Resume in background so the UI shell displays immediately without
   // waiting for Android IPC service checks, socket binding, or LAN interface scans.
   unawaited(_resumeServerIfConfigured(ref, prefs));
+
+  // 4. MCP servers: connect enabled ones in the background.
+  unawaited(connectMcpServersOnStartup(ref));
 });
+
+/// Connects every enabled MCP server in the background at launch. Never throws.
+Future<void> connectMcpServersOnStartup(Ref ref) async {
+  try {
+    await ref.read(mcpServerRegistryProvider.notifier).connectEnabled();
+  } catch (_) {
+    // MCP startup should never crash the app.
+  }
+}
 
 Future<void> _resumeServerIfConfigured(Ref ref, SharedPreferences prefs) async {
   try {

@@ -2606,4 +2606,97 @@ class AppLocalizationsTa extends AppLocalizations {
   String tamilEvalRules(String rules) {
     return 'விதிகள்: $rules';
   }
+
+  @override
+  String get settingsMcpServers => 'MCP சேவகங்கள்';
+
+  @override
+  String get mcpServersEmpty =>
+      'இன்னும் MCP சேவகங்கள் இல்லை. மாடலுக்குக் கருவிகள் வழங்க ஒன்றைச் சேர்க்கவும்.';
+
+  @override
+  String get mcpAddServer => 'சேவகம் சேர்';
+
+  @override
+  String get mcpEditServer => 'சேவகத்தைத் திருத்து';
+
+  @override
+  String get mcpServerName => 'பெயர்';
+
+  @override
+  String get mcpServerEndpoint => 'முகவரி URL';
+
+  @override
+  String get mcpEndpointInvalid =>
+      'முழு http:// அல்லது https:// முகவரியை உள்ளிடவும்.';
+
+  @override
+  String get mcpEndpointRemoteHttp =>
+      'http:// உள்ளூர் சேவகங்களுக்கு மட்டும். தொலை முகவரிகளுக்கு https:// பயன்படுத்தவும்.';
+
+  @override
+  String get mcpServerToken => 'அணுகல் டோக்கன் (விருப்பம்)';
+
+  @override
+  String get mcpTokenSaved =>
+      'டோக்கன் சேமிக்கப்பட்டுள்ளது. தக்கவைக்க காலியாக விடவும்.';
+
+  @override
+  String get mcpTokenRemove => 'சேமித்த டோக்கனை நீக்கு';
+
+  @override
+  String get mcpTestConnection => 'இணைப்பைச் சோதி';
+
+  @override
+  String get mcpStatusIdle => 'இணைக்கப்படவில்லை';
+
+  @override
+  String get mcpStatusConnecting => 'இணைக்கிறது…';
+
+  @override
+  String mcpConnectedTools(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count கருவிகள்',
+      one: '1 கருவி',
+    );
+    return 'இணைக்கப்பட்டது · $_temp0';
+  }
+
+  @override
+  String get mcpRetry => 'மீண்டும் முயற்சி';
+
+  @override
+  String mcpConsentTitle(String name) {
+    return '$name சேவகத்துடன் இணைக்கவா?';
+  }
+
+  @override
+  String mcpConsentBody(String endpoint) {
+    return 'Thinai இப்போதும், ஒவ்வொரு முறை செயலி தொடங்கும்போதும் $endpoint சேவகத்துடன் இணைந்து அதன் கருவிகளைப் பயன்படுத்தும். எப்போது வேண்டுமானாலும் இதை நிறுத்தலாம்.';
+  }
+
+  @override
+  String get mcpConsentCleartextWarning =>
+      'இந்த இணைப்பு மறையாக்கப்படவில்லை (http). இங்கே அனுப்பும் token நெட்வொர்க்கில் படிக்கப்படலாம்.';
+
+  @override
+  String get mcpConsentConnect => 'இணை';
+
+  @override
+  String get mcpDeleteServer => 'சேவகத்தை நீக்கு';
+
+  @override
+  String mcpDeleteConfirm(String name) {
+    return '$name சேவகத்தை நீக்கவா? சேமித்த டோக்கனும் நீக்கப்படும்.';
+  }
+
+  @override
+  String get mcpSaveFailed =>
+      'மாற்றங்களைச் சேமிக்க முடியவில்லை. மீண்டும் முயலவும்.';
+
+  @override
+  String get mcpDeleteFailed =>
+      'சேவகத்தை நீக்க முடியவில்லை. மீண்டும் முயலவும்.';
 }
