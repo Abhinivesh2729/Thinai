@@ -8,6 +8,8 @@
 /// being asked right now, with whatever it was given to answer from, stays.
 library;
 
+import 'dart:convert';
+
 import '../llm/chat_message.dart';
 
 /// Characters per token assumed when estimating. Deliberately low — English
@@ -31,6 +33,7 @@ List<ChatMessage> fitToContext(
   List<ChatMessage> messages,
   int contextSize, {
   int? replyReserve,
+  int extraTokens = 0,
 }) {
   if (messages.isEmpty) return messages;
   final reserve =
@@ -38,24 +41,46 @@ List<ChatMessage> fitToContext(
       (contextSize ~/ 4 > kMinReplyReserve
           ? contextSize ~/ 4
           : kMinReplyReserve);
-  final budget = contextSize - reserve;
+  final budget = contextSize - reserve - extraTokens;
   if (budget <= 0) return [messages.last];
 
-  int cost(List<ChatMessage> list) =>
-      list.fold(0, (sum, m) => sum + estimateTokens(m.content) + 8);
+  int cost(List<ChatMessage> list) => list.fold(
+    0,
+    (sum, m) =>
+        sum +
+        estimateTokens(m.content) +
+        (m.toolCalls == null ? 0 : estimateTokens(jsonEncode(m.toolCalls))) +
+        8,
+  );
 
   final result = [...messages];
   if (cost(result) <= budget) return result;
+
+  // A call message and the results that answer it are one unit: a template
+  // renders a tool message only against the assistant turn that asked for it,
+  // so half of the pair is worse than neither.
+  void removeAt(int index) {
+    final message = result.removeAt(index);
+    if (message.toolCalls == null) return;
+    while (index < result.length - 1 && result[index].role == 'tool') {
+      result.removeAt(index);
+    }
+  }
 
   // 1. Earlier turns, oldest first. The leading system message and the final
   //    message are never dropped here.
   final firstDroppable = result.first.role == 'system' ? 1 : 0;
   while (result.length - firstDroppable > 1 && cost(result) > budget) {
-    result.removeAt(firstDroppable);
+    removeAt(firstDroppable);
     // A reply left without the question it answered reads to the model as
     // the start of the conversation; drop it too.
     if (result.length - firstDroppable > 1 &&
         result[firstDroppable].role == 'assistant') {
+      removeAt(firstDroppable);
+    }
+    // A result whose call went with an earlier turn cannot be rendered.
+    while (result.length - firstDroppable > 1 &&
+        result[firstDroppable].role == 'tool') {
       result.removeAt(firstDroppable);
     }
   }

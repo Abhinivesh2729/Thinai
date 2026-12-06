@@ -2606,4 +2606,132 @@ class AppLocalizationsTa extends AppLocalizations {
   String tamilEvalRules(String rules) {
     return 'விதிகள்: $rules';
   }
+
+  @override
+  String get settingsMcpServers => 'MCP சேவகங்கள்';
+
+  @override
+  String get mcpServersEmpty =>
+      'இன்னும் MCP சேவகங்கள் இல்லை. மாடலுக்குக் கருவிகள் வழங்க ஒன்றைச் சேர்க்கவும்.';
+
+  @override
+  String get mcpAddServer => 'சேவகம் சேர்';
+
+  @override
+  String get mcpEditServer => 'சேவகத்தைத் திருத்து';
+
+  @override
+  String get mcpServerName => 'பெயர்';
+
+  @override
+  String get mcpServerEndpoint => 'முகவரி URL';
+
+  @override
+  String get mcpEndpointInvalid =>
+      'முழு http:// அல்லது https:// முகவரியை உள்ளிடவும்.';
+
+  @override
+  String get mcpServerToken => 'அணுகல் டோக்கன் (விருப்பம்)';
+
+  @override
+  String get mcpTokenSaved =>
+      'டோக்கன் சேமிக்கப்பட்டுள்ளது. தக்கவைக்க காலியாக விடவும்.';
+
+  @override
+  String get mcpTokenRemove => 'சேமித்த டோக்கனை நீக்கு';
+
+  @override
+  String get mcpTestConnection => 'இணைப்பைச் சோதி';
+
+  @override
+  String get mcpStatusIdle => 'இணைக்கப்படவில்லை';
+
+  @override
+  String get mcpStatusConnecting => 'இணைக்கிறது…';
+
+  @override
+  String mcpConnectedTools(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count கருவிகள்',
+      one: '1 கருவி',
+    );
+    return 'இணைக்கப்பட்டது · $_temp0';
+  }
+
+  @override
+  String get mcpRetry => 'மீண்டும் முயற்சி';
+
+  @override
+  String mcpConsentTitle(String name) {
+    return '$name சேவகத்துடன் இணைக்கவா?';
+  }
+
+  @override
+  String mcpConsentBody(String endpoint) {
+    return 'Thinai இப்போதும், ஒவ்வொரு முறை செயலி தொடங்கும்போதும் $endpoint சேவகத்துடன் இணைந்து அதன் கருவிகளைப் பயன்படுத்தும். எப்போது வேண்டுமானாலும் இதை நிறுத்தலாம்.';
+  }
+
+  @override
+  String get mcpConsentConnect => 'இணை';
+
+  @override
+  String get mcpToolPermissionTitle => 'இந்தக் கருவியை அனுமதிக்கவா?';
+
+  @override
+  String mcpToolPermissionBody(String tool, String server) {
+    return '$server சேவகத்தின் $tool பின்வரும் அளவுருக்களுடன் இயங்க விரும்புகிறது:';
+  }
+
+  @override
+  String get mcpToolPermissionArguments => 'அளவுருக்கள்';
+
+  @override
+  String get mcpToolPermissionDeny => 'மறு';
+
+  @override
+  String get mcpToolPermissionAllowOnce => 'ஒருமுறை அனுமதி';
+
+  @override
+  String get mcpToolPermissionAlwaysAllow => 'எப்போதும் அனுமதி';
+
+  @override
+  String mcpToolCalling(String tool, String server) {
+    return '$server சேவகத்தில் $tool அழைக்கப்படுகிறது…';
+  }
+
+  @override
+  String mcpToolsUsed(String tools) {
+    return 'பயன்படுத்தியவை: $tools';
+  }
+
+  @override
+  String get mcpToolPermissions => 'கருவி அனுமதிகள்';
+
+  @override
+  String get mcpToolPermissionsHint =>
+      'கேட்காமல் அனுமதிக்கப்பட்ட கருவிகள். மீண்டும் கேட்க ஒன்றை ரத்து செய்யவும்.';
+
+  @override
+  String get mcpNoToolGrants => 'இன்னும் எந்தக் கருவியும் அனுமதிக்கப்படவில்லை.';
+
+  @override
+  String get mcpRevokeGrant => 'அனுமதியை ரத்து செய்';
+
+  @override
+  String get mcpDeleteServer => 'சேவகத்தை நீக்கு';
+
+  @override
+  String mcpDeleteConfirm(String name) {
+    return '$name சேவகத்தை நீக்கவா? சேமித்த டோக்கனும் நீக்கப்படும்.';
+  }
+
+  @override
+  String get mcpSaveFailed =>
+      'மாற்றங்களைச் சேமிக்க முடியவில்லை. மீண்டும் முயலவும்.';
+
+  @override
+  String get mcpDeleteFailed =>
+      'சேவகத்தை நீக்க முடியவில்லை. மீண்டும் முயலவும்.';
 }

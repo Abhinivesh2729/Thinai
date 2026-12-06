@@ -12,25 +12,6 @@ import 'chat_message.dart';
 export 'chat_message.dart';
 export 'gpu_support.dart' show GpuBackend;
 
-/// A function the model may call, in OpenAI's `tools[].function` shape.
-///
-/// llama.cpp handles tool calling itself: given these, it picks the template's
-/// tool syntax and constrains sampling to it, so the model can only emit a
-/// well-formed call.
-class ToolSpec {
-  final String name;
-  final String description;
-
-  /// JSON Schema for the arguments object.
-  final Map<String, dynamic> parameters;
-
-  const ToolSpec({
-    required this.name,
-    this.description = '',
-    this.parameters = const {'type': 'object', 'properties': {}},
-  });
-}
-
 /// Default context window (n_ctx) when a caller doesn't specify one. Large
 /// enough for long prompts on the small models this app targets, while staying
 /// memory-safe on phones. Callers can request more via `num_ctx` up to the

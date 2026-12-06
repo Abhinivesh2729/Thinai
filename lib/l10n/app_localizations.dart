@@ -4182,6 +4182,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rules: {rules}'**
   String tamilEvalRules(String rules);
+
+  /// No description provided for @settingsMcpServers.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP servers'**
+  String get settingsMcpServers;
+
+  /// No description provided for @mcpServersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No MCP servers yet. Add one to give the model tools.'**
+  String get mcpServersEmpty;
+
+  /// No description provided for @mcpAddServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Add server'**
+  String get mcpAddServer;
+
+  /// No description provided for @mcpEditServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit server'**
+  String get mcpEditServer;
+
+  /// No description provided for @mcpServerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get mcpServerName;
+
+  /// No description provided for @mcpServerEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint URL'**
+  String get mcpServerEndpoint;
+
+  /// No description provided for @mcpEndpointInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a full http:// or https:// address.'**
+  String get mcpEndpointInvalid;
+
+  /// No description provided for @mcpServerToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Access token (optional)'**
+  String get mcpServerToken;
+
+  /// No description provided for @mcpTokenSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'A token is saved. Leave empty to keep it.'**
+  String get mcpTokenSaved;
+
+  /// No description provided for @mcpTokenRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove saved token'**
+  String get mcpTokenRemove;
+
+  /// No description provided for @mcpTestConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get mcpTestConnection;
+
+  /// No description provided for @mcpStatusIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get mcpStatusIdle;
+
+  /// No description provided for @mcpStatusConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get mcpStatusConnecting;
+
+  /// No description provided for @mcpConnectedTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected · {count, plural, =1{1 tool} other{{count} tools}}'**
+  String mcpConnectedTools(num count);
+
+  /// No description provided for @mcpRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get mcpRetry;
+
+  /// No description provided for @mcpConsentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to {name}?'**
+  String mcpConsentTitle(String name);
+
+  /// No description provided for @mcpConsentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinai will connect to {endpoint} now and whenever the app starts, so its tools can be used. You can turn this off any time.'**
+  String mcpConsentBody(String endpoint);
+
+  /// No description provided for @mcpConsentConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get mcpConsentConnect;
+
+  /// No description provided for @mcpToolPermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow this tool?'**
+  String get mcpToolPermissionTitle;
+
+  /// No description provided for @mcpToolPermissionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{tool} on {server} wants to run with these arguments:'**
+  String mcpToolPermissionBody(String tool, String server);
+
+  /// No description provided for @mcpToolPermissionArguments.
+  ///
+  /// In en, this message translates to:
+  /// **'Arguments'**
+  String get mcpToolPermissionArguments;
+
+  /// No description provided for @mcpToolPermissionDeny.
+  ///
+  /// In en, this message translates to:
+  /// **'Deny'**
+  String get mcpToolPermissionDeny;
+
+  /// No description provided for @mcpToolPermissionAllowOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow once'**
+  String get mcpToolPermissionAllowOnce;
+
+  /// No description provided for @mcpToolPermissionAlwaysAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Always allow'**
+  String get mcpToolPermissionAlwaysAllow;
+
+  /// No description provided for @mcpToolCalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Calling {tool} on {server}…'**
+  String mcpToolCalling(String tool, String server);
+
+  /// No description provided for @mcpToolsUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used {tools}'**
+  String mcpToolsUsed(String tools);
+
+  /// No description provided for @mcpToolPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool permissions'**
+  String get mcpToolPermissions;
+
+  /// No description provided for @mcpToolPermissionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools allowed without asking. Revoke one to be asked again.'**
+  String get mcpToolPermissionsHint;
+
+  /// No description provided for @mcpNoToolGrants.
+  ///
+  /// In en, this message translates to:
+  /// **'No tools allowed yet.'**
+  String get mcpNoToolGrants;
+
+  /// No description provided for @mcpRevokeGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke permission'**
+  String get mcpRevokeGrant;
+
+  /// No description provided for @mcpDeleteServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete server'**
+  String get mcpDeleteServer;
+
+  /// No description provided for @mcpDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}? Its saved token is removed too.'**
+  String mcpDeleteConfirm(String name);
+
+  /// No description provided for @mcpSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save changes. Please try again.'**
+  String get mcpSaveFailed;
+
+  /// No description provided for @mcpDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the server. Please try again.'**
+  String get mcpDeleteFailed;
 }
 
 class _AppLocalizationsDelegate
