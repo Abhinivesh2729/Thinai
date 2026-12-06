@@ -242,6 +242,34 @@ void main() {
     expect(find.text('No usable GPU. Using the CPU.'), findsOneWidget);
   });
 
+  testWidgets('a saved GPU the probe no longer finds can still be turned off', (
+    tester,
+  ) async {
+    await _setGpu(tester, GpuBackend.opencl);
+    await _pump(tester, devices: const []);
+    await tester.pump();
+
+    expect(find.text('No usable GPU. Using the CPU.'), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNWidgets(2));
+    expect(find.widgetWithText(ChoiceChip, 'OpenCL'), findsOneWidget);
+    final speedTest = tester.widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text('Speed test'),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      ),
+    );
+    expect(speedTest.onPressed, isNull, reason: 'no GPU to test');
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Off'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    expect(GenerationSettingsStore.instance.settings.gpu, GpuBackend.none);
+    expect(find.byType(ChoiceChip), findsNothing);
+  });
+
   testWidgets('asks for a model before a speed test', (tester) async {
     final engine = await _pump(tester, activeId: null);
     await _findGpu(tester);
