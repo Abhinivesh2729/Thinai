@@ -24,6 +24,8 @@ import '../widgets/chat_drawer.dart';
 import '../widgets/coach_mark_targets.dart';
 import '../widgets/markdown_text.dart';
 import '../widgets/model_settings_sheet.dart';
+import 'thiran/thiran_store_page.dart';
+import 'thiran/thiran_text.dart';
 
 /// Builds the message list sent to the model, with same-role neighbours merged.
 ///
@@ -661,7 +663,19 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           ),
         ),
         centerTitle: false,
-        actions: [_ModelSwitcherAction(activeId: activeId)],
+        actions: [
+          // Thiran skills: real work (invoices, reminders, letters) from
+          // the same small model, one tap from the conversation.
+          IconButton(
+            key: const ValueKey('chat.skills'),
+            tooltip: tr(context, 'Skills', 'திறன்கள்'),
+            icon: const Icon(Icons.auto_awesome_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ThiranStorePage()),
+            ),
+          ),
+          _ModelSwitcherAction(activeId: activeId),
+        ],
       ),
       body: Column(
         children: [
