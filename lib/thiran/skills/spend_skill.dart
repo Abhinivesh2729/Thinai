@@ -270,8 +270,9 @@ String? merchantIn(String sms) {
     r'\b(?:to|at|by)\s+(?:(?:NEFT|IMPS|RTGS|neft|imps)\s+(?:(?:from|FROM)\s+)?)?([A-Z][A-Z0-9&.\- ]{2,}?)(?=\s+(?:on|via|upi|ref|for|from)\b|[.,]|$)',
   ).firstMatch(sms);
   final name = m?.group(1)?.trim();
-  if (name == null || name.startsWith('A/C') || name.contains('XX'))
+  if (name == null || name.startsWith('A/C') || name.contains('XX')) {
     return null;
+  }
   return _titleCase(name);
 }
 
