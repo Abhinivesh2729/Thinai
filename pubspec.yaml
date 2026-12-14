@@ -67,7 +67,7 @@ dependencies:
   # MCP client protocol support (JSON-RPC over Streamable HTTP). Wrapped behind
   # our own types in lib/mcp/; pulls in no new transitive packages, since
   # crypto, http and meta are already pinned in pubspec.lock.
-  mcp_dart: ^2.4.4
+  mcp_dart: ^2.4.5
 
   # @visibleForTesting, so test-only seams are declared rather than implied.
   meta: ^1.16.0
@@ -79,13 +79,13 @@ dependencies:
   flutter_foreground_task: ^11.0.3
 
   # Runtime permissions (notifications on Android 13+)
-  permission_handler: ^13.0.2
+  permission_handler: ^13.1.1
 
   # Config persistence
   shared_preferences: ^2.5.6
 
   # Request IDs
-  uuid: ^4.6.0
+  uuid: ^4.7.0
 
   # External links (support/social)
   url_launcher: ^6.3.3
