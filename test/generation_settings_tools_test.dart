@@ -45,6 +45,7 @@ Uint8List _ggufHeader(List<(String, int, Object)> kvs) {
 
 void main() {
   late Directory dir;
+  var modelCount = 0;
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('thinai-template-');
@@ -55,7 +56,7 @@ void main() {
   });
 
   Future<LocalModel> modelWithTemplate(String? template) async {
-    final file = File('${dir.path}/model.gguf');
+    final file = File('${dir.path}/model_${modelCount++}.gguf');
     await file.writeAsBytes(
       _ggufHeader([
         ('general.architecture', 8, 'qwen3'),
@@ -83,6 +84,31 @@ void main() {
     );
   });
 
+  test('a template that uses tools as a Jinja variable supports tool '
+      'calling', () async {
+    for (final template in [
+      '{% if tools %}<|tool|>{% endif %}',
+      '{% for tool in tools %}{{ tool }}{% endfor %}',
+      '{% if tools is defined %}<|tool|>{% endif %}',
+      '{{ tools | length }}',
+    ]) {
+      final model = await modelWithTemplate(template);
+      expect(
+        await GenerationSettingsStore.instance.supportsToolCalling(model),
+        isTrue,
+        reason: template,
+      );
+    }
+  });
+
+  test('a template with a tool_call marker supports tool calling', () async {
+    final model = await modelWithTemplate('<|tool_call|>');
+    expect(
+      await GenerationSettingsStore.instance.supportsToolCalling(model),
+      isTrue,
+    );
+  });
+
   test('a template without tools does not', () async {
     final model = await modelWithTemplate(
       '{%- if enable_thinking is defined %}a{%- endif %}',
@@ -92,6 +118,30 @@ void main() {
       isFalse,
     );
   });
+
+  test('prose mentioning tools does not support tool calling', () async {
+    final model = await modelWithTemplate(
+      'You have access to tools. '
+      '{%- if enable_thinking is defined %}a{%- endif %}',
+    );
+    expect(
+      await GenerationSettingsStore.instance.supportsToolCalling(model),
+      isFalse,
+    );
+  });
+
+  test(
+    'a Jinja comment mentioning tools does not support tool calling',
+    () async {
+      final model = await modelWithTemplate(
+        '{# tools #}{%- if enable_thinking is defined %}a{%- endif %}',
+      );
+      expect(
+        await GenerationSettingsStore.instance.supportsToolCalling(model),
+        isFalse,
+      );
+    },
+  );
 
   test('a model without a template does not', () async {
     final model = await modelWithTemplate(null);

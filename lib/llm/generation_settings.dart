@@ -49,6 +49,17 @@ const double kMinTopP = 0.05;
 /// "All layers", as Ollama and llama.cpp spell it.
 const int kAllGpuLayers = 999;
 
+final _jinjaTag = RegExp(r'\{\{.*?\}\}|\{%.*?%\}', dotAll: true);
+final _toolsVariable = RegExp(r'\btools\b');
+
+/// Whether [template] reads `tools` inside a Jinja expression or statement.
+///
+/// Plain text or a Jinja comment mentioning "tools" is not enough: the
+/// template has to use the variable to render the schemas and calls.
+bool _templateUsesTools(String template) => _jinjaTag
+    .allMatches(template)
+    .any((tag) => _toolsVariable.hasMatch(tag.group(0)!));
+
 /// One model's settings. Null fields mean "never set": the default applies,
 /// and follows any change to the default rather than freezing it.
 class ModelGenerationSettings {
@@ -303,14 +314,14 @@ class GenerationSettingsStore {
 
   /// Whether [model]'s chat template can render tool definitions and calls.
   ///
-  /// Templates opt in by reading a `tools` variable or by spelling a
+  /// Templates opt in by reading `tools` as a Jinja variable or by spelling a
   /// `tool_call` marker; without one there is nowhere to put the schemas and
   /// no way for the model to answer with a call, so those models keep the
   /// plain chat path.
   Future<bool> supportsToolCalling(LocalModel model) async {
     final template = await readGgufChatTemplate(model.path);
     return template != null &&
-        (template.contains('tool_call') || template.contains('tools'));
+        (template.contains('tool_call') || _templateUsesTools(template));
   }
 
   /// The context cap for [model] on this phone.
