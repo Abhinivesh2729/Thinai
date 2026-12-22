@@ -81,6 +81,72 @@ void main() {
       expect(_cost(fitted), lessThanOrEqualTo(1024 - kMinReplyReserve));
     });
 
+    test('with no budget left, keeps the last user question over a trailing '
+        'tool result', () {
+      final messages = [
+        const ChatMessage(role: 'user', content: 'question'),
+        const ChatMessage(
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            {'id': '1', 'type': 'function'},
+          ],
+        ),
+        const ChatMessage(role: 'tool', content: 'result', toolName: 'x'),
+      ];
+      final fitted = fitToContext(messages, 100);
+      expect(fitted, hasLength(1));
+      expect(fitted.single.role, 'user');
+      expect(fitted.single.content, 'question');
+    });
+
+    test('shortens an oversized last question before dropping trailing tool '
+        'data', () {
+      final messages = [
+        ChatMessage(role: 'user', content: 'u' * 10000 + 'END'),
+        const ChatMessage(
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            {
+              'id': '1',
+              'type': 'function',
+              'function': {'name': 'x', 'arguments': '{}'},
+            },
+          ],
+        ),
+        ChatMessage(role: 'tool', content: 'r' * 10000, toolName: 'x'),
+      ];
+      final fitted = fitToContext(messages, 1024);
+      expect(fitted.first.role, 'user');
+      expect(fitted.first.content, endsWith('END'));
+      expect(fitted.first.content.length, lessThan(10003));
+      expect(_cost(fitted), lessThanOrEqualTo(1024 - kMinReplyReserve));
+    });
+
+    test('drops a trailing tool round whose call payload still overflows', () {
+      final messages = [
+        const ChatMessage(role: 'user', content: 'question'),
+        ChatMessage(
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            {
+              'id': '0',
+              'type': 'function',
+              'function': {'name': 'x' * 4000, 'arguments': '{}'},
+            },
+          ],
+        ),
+        const ChatMessage(role: 'tool', content: 'ok', toolName: 'x'),
+      ];
+      final fitted = fitToContext(messages, 1024);
+      expect(fitted, hasLength(1));
+      expect(fitted.single.role, 'user');
+      expect(fitted.single.content, 'question');
+      expect(_cost(fitted), lessThanOrEqualTo(1024 - kMinReplyReserve));
+    });
+
     group('tool calls', () {
       test('extraTokens forces earlier turns out', () {
         final messages = [

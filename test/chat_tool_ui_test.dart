@@ -143,9 +143,11 @@ LlmToken _final(
   toolCalls: toolCalls,
 );
 
-Stream<LlmToken> _callsForecast() => Stream.value(
+Stream<LlmToken> _callsForecast() => _callsForecastSaying('Checking.');
+
+Stream<LlmToken> _callsForecastSaying(String preamble) => Stream.value(
   _final(
-    'Checking.',
+    preamble,
     finishReason: 'tool_calls',
     toolCalls: [
       {
@@ -163,7 +165,14 @@ Stream<LlmToken> _callsForecast() => Stream.value(
 Stream<LlmToken> _answers() =>
     Stream.value(_final('It is sunny.', finishReason: 'stop'));
 
-Future<({ProviderContainer container, _FakeEngine engine})> _pump(
+Future<
+  ({
+    ProviderContainer container,
+    _FakeEngine engine,
+    _FakeConnection connection,
+  })
+>
+_pump(
   WidgetTester tester, {
   required List<Stream<LlmToken> Function()> script,
   required LocalModel model,
@@ -175,10 +184,17 @@ Future<({ProviderContainer container, _FakeEngine engine})> _pump(
   GenerationSettingsStore.instance.resetLoadingForTesting();
   final prefs = await SharedPreferences.getInstance();
   final tokens = _MemoryTokenStore()..values['srv'] = 'token';
+  late _FakeConnection connection;
   final registry = McpServerRegistryController(
     tokenStore: tokens,
-    connectionFactory: (config) =>
-        _FakeConnection(config: config, tools: const [_tool], gate: callGate),
+    connectionFactory: (config) {
+      connection = _FakeConnection(
+        config: config,
+        tools: const [_tool],
+        gate: callGate,
+      );
+      return connection;
+    },
   );
   await registry.save(_config, accessToken: 'token');
   if (connected) await registry.setEnabled('srv', consented: true);
@@ -204,7 +220,7 @@ Future<({ProviderContainer container, _FakeEngine engine})> _pump(
   );
   await tester.pump();
   await tester.pump();
-  return (container: container, engine: engine);
+  return (container: container, engine: engine, connection: connection);
 }
 
 final _config = McpServerConfig(
@@ -345,5 +361,131 @@ void main() {
     expect(find.textContaining('It is sunny.'), findsOneWidget);
     expect(find.textContaining('Used Weather'), findsNothing);
     expect(fake.engine.toolsSeen, hasLength(2));
+  });
+
+  testWidgets('stopping while a tool call is in flight skips the next chat', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final model = LocalModel(
+      id: 'm',
+      displayName: 'M',
+      path: '/nowhere/m.gguf',
+      sizeBytes: 1,
+      modifiedAt: DateTime(2026, 1, 1),
+    );
+    final gate = Completer<void>();
+    final fake = await _pump(
+      tester,
+      script: [_callsForecast, _answers],
+      model: model,
+      supportsTools: true,
+      callGate: gate.future,
+    );
+
+    await _send(tester, 'weather in Madurai?');
+    for (var i = 0; i < 300 && fake.engine.toolsSeen.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    await tester.pump();
+    await _waitForPermission(tester);
+    await tester.tap(find.text('Allow once'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('Calling forecast on Weather'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Stop'));
+    await tester.pump();
+
+    gate.complete();
+    await _settle(tester);
+
+    expect(fake.engine.toolsSeen, hasLength(1));
+    expect(fake.connection.calls, ['forecast']);
+    expect(find.textContaining('It is sunny.'), findsNothing);
+    expect(find.textContaining('Used Weather'), findsNothing);
+  });
+
+  testWidgets('stopping while the permission dialog is open closes it', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final model = LocalModel(
+      id: 'm',
+      displayName: 'M',
+      path: '/nowhere/m.gguf',
+      sizeBytes: 1,
+      modifiedAt: DateTime(2026, 1, 1),
+    );
+    final fake = await _pump(
+      tester,
+      script: [_callsForecast, _answers],
+      model: model,
+      supportsTools: true,
+    );
+
+    await _send(tester, 'weather in Madurai?');
+    for (var i = 0; i < 300 && fake.engine.toolsSeen.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    await tester.pump();
+    await _waitForPermission(tester);
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    final stopButton = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.stop_rounded),
+        matching: find.byType(IconButton),
+      ),
+    );
+    stopButton.onPressed!();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(AlertDialog), findsNothing);
+    await _settle(tester);
+    expect(fake.connection.calls, isEmpty);
+    expect(fake.engine.toolsSeen, hasLength(1));
+  });
+
+  testWidgets('text from every tool round stays in the bubble', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final model = LocalModel(
+      id: 'm',
+      displayName: 'M',
+      path: '/nowhere/m.gguf',
+      sizeBytes: 1,
+      modifiedAt: DateTime(2026, 1, 1),
+    );
+    final fake = await _pump(
+      tester,
+      script: [
+        () => _callsForecastSaying('Let me check.'),
+        () => _callsForecastSaying('Still checking.'),
+        _answers,
+      ],
+      model: model,
+      supportsTools: true,
+    );
+    await fake.container
+        .read(mcpToolGrantsProvider.notifier)
+        .grant('srv', 'forecast');
+
+    await _send(tester, 'weather in Madurai?');
+    await _settle(tester);
+
+    final content = fake.container
+        .read(chatSessionsProvider)
+        .activeTurns
+        .last
+        .content;
+    expect(content, 'Let me check.\n\nStill checking.\n\nIt is sunny.');
+    expect(find.textContaining('It is sunny.'), findsOneWidget);
   });
 }

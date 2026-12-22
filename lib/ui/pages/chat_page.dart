@@ -83,6 +83,19 @@ class ChatPage extends ConsumerStatefulWidget {
   ConsumerState<ChatPage> createState() => _ChatPageState();
 }
 
+class _ActiveTurn {
+  /// Set by stop and never cleared: work resuming after the turn was wound up
+  /// still sees it and must not continue.
+  bool stopped = false;
+
+  /// True while the tool permission dialog for this turn is on screen.
+  bool dialogOpen = false;
+
+  /// Completes when stop ends the turn, so the page need not wait for the
+  /// engine or a tool call to wind down.
+  final Completer<void> done = Completer<void>();
+}
+
 class _ChatPageState extends ConsumerState<ChatPage> {
   final _input = TextEditingController();
 
@@ -100,16 +113,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   /// model has been given anything to answer from.
   bool _searching = false;
 
-  /// Set when stop is pressed during that search. The reply never starts;
-  /// [_send] sees this when the search returns and winds the turn up.
-  bool _abandonTurn = false;
-
   /// The tool a running round is calling, while it waits for an answer.
   ({String tool, String server})? _toolStatus;
 
-  /// Completes when the current turn is over, whether the model finished, the
-  /// stream failed, or the user pressed stop.
-  Completer<void>? _turnDone;
+  /// State for the turn in flight, if any.
+  _ActiveTurn? _activeTurn;
 
   /// Whether arriving tokens should keep the newest message in view. Cleared
   /// the moment the user drags back through the conversation, so reading an
@@ -340,7 +348,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     // stream into is added to the conversation.
     final priorTurns = ref.read(chatSessionsProvider).activeTurns;
 
-    _abandonTurn = false;
+    final turn = _ActiveTurn();
+    _activeTurn = turn;
     history.startExchange(text);
     _input.clear();
     setState(() {
@@ -359,27 +368,31 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     if (!mounted) return;
     // Stop pressed while the search was still out: the turn ends here, leaving
     // the empty reply the same "Stopped" bubble a cancelled generation does.
-    if (_abandonTurn) {
-      _abandonTurn = false;
-      setState(() {
-        _generating = false;
-        _searching = false;
-      });
+    if (turn.stopped) {
       // Sources under a reply that was never written would credit an answer
       // that does not exist.
-      history.attachSources(const []);
-      await history.finishExchange();
+      if (searchWeb) history.attachSources(const []);
+      await _finishStoppedTurn(history, turn);
       return;
     }
 
     // The model's context window and temperature, as set from the tune button
     // — the same values the API server uses for it.
     final options = await GenerationSettingsStore.instance.optionsFor(model);
+    if (!mounted) return;
+    if (turn.stopped) {
+      await _finishStoppedTurn(history, turn);
+      return;
+    }
 
     final systemPrompt = await ref
         .read(systemPromptProvider.notifier)
         .current();
     if (!mounted) return;
+    if (turn.stopped) {
+      await _finishStoppedTurn(history, turn);
+      return;
+    }
 
     final prompt = promptFrom(
       priorTurns,
@@ -405,6 +418,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final grants = ref.read(mcpToolGrantsProvider.notifier);
     if (toolsOn) await grants.ensureLoaded();
     if (!mounted) return;
+    if (turn.stopped) {
+      await _finishStoppedTurn(history, turn);
+      return;
+    }
 
     // The schemas travel in the prompt, so they take room from the same
     // window the transcript has to fit in.
@@ -419,14 +436,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       ]),
     );
 
-    // Text from rounds already answered by tools stays in the bubble while the
-    // next round streams into it; [latest] is the round in flight.
-    var committed = '';
-    var latest = '';
+    // ChatToolTurn hands over the whole bubble text, including earlier rounds.
     void onText(String full) {
-      if (!mounted || !_generating || _abandonTurn) return;
-      latest = full;
-      history.updateLast('$committed$full');
+      if (!mounted || !_generating || turn.stopped) return;
+      history.updateLast(full);
       if (_toolStatus != null) setState(() => _toolStatus = null);
       _stickToBottom();
     }
@@ -459,18 +472,22 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         bridge: bridge,
         grants: grants,
         askPermission: (tool, arguments) async {
-          if (!mounted) return ToolPermission.deny;
-          return showMcpToolPermissionDialog(
-            context,
-            toolName: tool.tool.name,
-            serverName: tool.serverName,
-            arguments: arguments,
-          );
+          if (!mounted || turn.stopped) return ToolPermission.deny;
+          turn.dialogOpen = true;
+          try {
+            final choice = await showMcpToolPermissionDialog(
+              context,
+              toolName: tool.tool.name,
+              serverName: tool.serverName,
+              arguments: arguments,
+            );
+            return turn.stopped ? ToolPermission.deny : choice;
+          } finally {
+            turn.dialogOpen = false;
+          }
         },
+        isCancelled: () => turn.stopped,
         onCalling: (tool) {
-          // Everything the previous round wrote is settled now; the next one
-          // starts a fresh paragraph under it.
-          committed = latest.isEmpty ? '' : '$latest\n\n';
           if (!mounted) return;
           setState(
             () => _toolStatus = (tool: tool.tool.name, server: tool.serverName),
@@ -479,31 +496,28 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       ),
     );
 
-    final turnDone = Completer<void>();
-    _turnDone = turnDone;
     final run = toolTurn
         .run(
           prompt,
           specs: specs,
           onText: onText,
-          cancelled: () => _abandonTurn,
+          cancelled: () => turn.stopped,
         )
         .then<ChatToolTurnResult?>((result) => result)
         .catchError((Object e) {
-          if (mounted && !_abandonTurn) {
+          if (mounted && !turn.stopped) {
             _toast(context.l10n.chatErrorGeneric('$e'));
           }
           return null;
         });
-    // Stop completes [turnDone] at once rather than waiting for the engine to
+    // Stop completes [turn.done] at once rather than waiting for the engine to
     // wind down, so the button is immediate exactly as it was before tools.
     final result = await Future.any([
       run,
-      turnDone.future.then<ChatToolTurnResult?>((_) => null),
+      turn.done.future.then<ChatToolTurnResult?>((_) => null),
     ]);
 
-    _turnDone = null;
-    if (!_abandonTurn && result != null && result.calls.isNotEmpty) {
+    if (!turn.stopped && result != null && result.calls.isNotEmpty) {
       history.attachToolRound(result.calls);
     }
 
@@ -516,7 +530,23 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         _toolStatus = null;
       });
     }
-    _abandonTurn = false;
+    if (identical(_activeTurn, turn)) _activeTurn = null;
+  }
+
+  /// Finishes a turn stopped before the model was given anything to answer.
+  Future<void> _finishStoppedTurn(
+    ChatSessionsController history,
+    _ActiveTurn turn,
+  ) async {
+    await history.finishExchange();
+    if (mounted) {
+      setState(() {
+        _generating = false;
+        _searching = false;
+        _toolStatus = null;
+      });
+    }
+    if (identical(_activeTurn, turn)) _activeTurn = null;
   }
 
   /// Ends the reply in flight. The engine is told to cancel, and the UI stops
@@ -524,20 +554,25 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   /// acknowledge, so the button is always immediate.
   void _stop() {
     if (!_generating) return;
+    final turn = _activeTurn;
+    if (turn == null) return;
     // Nothing has been handed to the engine yet: the search is what is in
     // flight, and its answer is dropped when it lands.
     if (_searching) {
+      turn.stopped = true;
       _searchCancel?.cancel();
-      setState(() {
-        _abandonTurn = true;
-        _searching = false;
-      });
+      setState(() => _searching = false);
       return;
     }
-    _abandonTurn = true;
+    turn.stopped = true;
+    if (turn.dialogOpen) {
+      turn.dialogOpen = false;
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop(ToolPermission.deny);
+      }
+    }
     ref.read(llmEngineProvider).cancelCurrent();
-    final turnDone = _turnDone;
-    if (turnDone != null && !turnDone.isCompleted) turnDone.complete();
+    if (!turn.done.isCompleted) turn.done.complete();
   }
 
   /// Turns automatic web search on or off.

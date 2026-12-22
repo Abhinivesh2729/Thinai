@@ -184,6 +184,24 @@ void main() {
     expect(outcomes.single.denied, isTrue);
   });
 
+  test('a stop during an always-allow prompt grants nothing', () async {
+    var cancelled = false;
+    final outcomes = await McpToolRoundRunner(
+      registry: registry,
+      bridge: bridge,
+      grants: grants,
+      askPermission: (tool, args) async {
+        cancelled = true;
+        return ToolPermission.alwaysAllow;
+      },
+      isCancelled: () => cancelled,
+    ).run([_call('docs__search', '{}')]);
+
+    expect(registry.calls, isEmpty);
+    expect(outcomes.single.denied, isTrue);
+    expect(grants.isGranted('s1', 'search'), isFalse);
+  });
+
   test('arguments already decoded to a map are accepted', () async {
     final outcomes = await runner().run([
       _call('docs__search', {'query': 'dart'}),

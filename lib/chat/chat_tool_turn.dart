@@ -9,7 +9,9 @@ import 'dart:async';
 
 import '../llm/llm_engine.dart';
 import '../mcp/mcp_tool_round.dart';
+import 'chat_prompt.dart';
 import 'chat_tool_call.dart';
+import 'untrusted_text.dart';
 
 /// Starts one chat. Matches the subset of `LlmEngine.chat` this driver uses.
 typedef ChatStreamFn =
@@ -60,12 +62,25 @@ class ChatToolTurn {
     var rounds = 0;
     var tools = specs;
     String? choice = specs.isEmpty ? null : 'auto';
+    var shown = '';
+
+    void forward(String full) {
+      if (full.isEmpty) return;
+      onText?.call(shown.isEmpty ? full : '$shown\n\n$full');
+    }
+
+    void finishRound(LlmToken token) {
+      if (token.full.isEmpty) return;
+      shown = shown.isEmpty ? token.full : '$shown\n\n${token.full}';
+    }
+
     var last = await _chatOnce(
       messages,
       tools: tools,
       toolChoice: choice,
-      onText: onText,
+      onText: forward,
     );
+    finishRound(last);
 
     while (!stopped()) {
       final requested = last.toolCalls;
@@ -82,8 +97,9 @@ class ChatToolTurn {
           messages,
           tools: const [],
           toolChoice: null,
-          onText: onText,
+          onText: forward,
         );
+        finishRound(last);
         break;
       }
 
@@ -96,11 +112,14 @@ class ChatToolTurn {
       );
       final outcomes = await _runner.run(requested);
       calls.addAll(outcomes);
+      // Tool output is third-party text and reaches the model in this same
+      // prompt, so it gets the same fence and system note as replayed history.
+      _ensureToolResultNote(messages);
       for (final outcome in outcomes) {
         messages.add(
           ChatMessage(
             role: 'tool',
-            content: outcome.resultText,
+            content: fenceUntrusted('TOOL_RESULT', outcome.resultText),
             toolName: outcome.exposedName,
           ),
         );
@@ -112,14 +131,31 @@ class ChatToolTurn {
         messages,
         tools: tools,
         toolChoice: choice,
-        onText: onText,
+        onText: forward,
       );
+      finishRound(last);
     }
 
-    return ChatToolTurnResult(
-      calls: calls,
-      text: last.full,
-      cancelled: stopped(),
+    return ChatToolTurnResult(calls: calls, text: shown, cancelled: stopped());
+  }
+
+  void _ensureToolResultNote(List<ChatMessage> messages) {
+    if (messages.isNotEmpty && messages.first.role == 'system') {
+      final first = messages.first;
+      if (first.content.contains(kToolResultSystemLine)) return;
+      messages[0] = ChatMessage(
+        role: 'system',
+        content: first.content.isEmpty
+            ? kToolResultSystemLine
+            : '${first.content}\n\n$kToolResultSystemLine',
+        toolCalls: first.toolCalls,
+        toolName: first.toolName,
+      );
+      return;
+    }
+    messages.insert(
+      0,
+      const ChatMessage(role: 'system', content: kToolResultSystemLine),
     );
   }
 

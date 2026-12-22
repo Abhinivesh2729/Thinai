@@ -42,7 +42,10 @@ List<ChatMessage> fitToContext(
           ? contextSize ~/ 4
           : kMinReplyReserve);
   final budget = contextSize - reserve - extraTokens;
-  if (budget <= 0) return [messages.last];
+  if (budget <= 0) {
+    final lastUser = messages.lastIndexWhere((m) => m.role == 'user');
+    return [lastUser < 0 ? messages.last : messages[lastUser]];
+  }
 
   int cost(List<ChatMessage> list) => list.fold(
     0,
@@ -137,7 +140,34 @@ List<ChatMessage> fitToContext(
   for (var i = result.length - 1; i > pinned && over(); i--) {
     shortenAt(i, canRemove: false);
   }
-  if (over()) shortenAt(result.length - 1, canRemove: false);
+  if (!over()) return result;
+
+  // If the question alone fits, drop trailing tool data — whose call payload
+  // cannot be shortened — before trimming the question itself.
+  if (pinned < result.length - 1) {
+    final withoutTrailing = result.sublist(0, pinned + 1);
+    if (cost(withoutTrailing) <= budget) return withoutTrailing;
+  }
+
+  shortenAt(pinned, canRemove: false);
+  if (!over()) return result;
+
+  // Still over: a trailing call payload is too large to shorten, so drop
+  // whole calls and their results from the tail, never the question.
+  while (over() && pinned < result.length - 1) {
+    final last = result.length - 1;
+    if (result[last].role == 'tool') {
+      final call = result.lastIndexWhere(
+        (m) => m.role == 'assistant' && m.toolCalls != null,
+        last - 1,
+      );
+      if (call > pinned) {
+        removeAt(call);
+        continue;
+      }
+    }
+    result.removeAt(last);
+  }
   return result;
 }
 

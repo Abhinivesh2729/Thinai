@@ -108,12 +108,15 @@ class McpToolRoundRunner {
     var permission = ToolPermission.allowOnce;
     if (!_grants.isGranted(tool.serverId, tool.tool.name)) {
       permission = await _askPermission(tool, arguments);
-      if (permission == ToolPermission.alwaysAllow) {
-        await _grants.grant(tool.serverId, tool.tool.name);
-      }
+    }
+    if (_isCancelled()) {
+      return _denied(raw, tool: tool, arguments: arguments);
     }
     if (permission == ToolPermission.deny) {
       return _denied(raw, tool: tool, arguments: arguments);
+    }
+    if (permission == ToolPermission.alwaysAllow) {
+      await _grants.grant(tool.serverId, tool.tool.name);
     }
     if (_isCancelled()) {
       return _denied(raw, tool: tool, arguments: arguments);
