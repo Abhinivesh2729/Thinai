@@ -11,10 +11,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:thinai_tamil_evals/thinai_tamil_evals.dart';
 import 'package:uuid/uuid.dart';
 
+import '../chat/chat_tool_call.dart';
 import '../l10n/l10n.dart';
 import '../llm/generation_settings.dart';
 import '../llm/gpu_support.dart';
 import '../llm/llm_engine.dart';
+import '../mcp/mcp_connection.dart';
+import '../mcp/mcp_server_registry.dart';
+import '../mcp/mcp_token_store.dart';
+import '../mcp/mcp_tool_grants.dart';
 import '../models_repo/benchmark_store.dart';
 import '../models_repo/catalog.dart';
 import '../models_repo/device_profile.dart';
@@ -480,22 +485,46 @@ class ChatTurn {
   /// would read them back to the model as something it had said.
   final List<WebResult> sources;
 
+  /// MCP tool calls this turn made and what they returned.
+  ///
+  /// Kept beside the text for the same reason as [sources]: the model needs
+  /// them replayed, the reader does not need them in the bubble as prose.
+  final List<ChatToolCall> toolRound;
+
   const ChatTurn({
     required this.role,
     required this.content,
     this.sources = const [],
+    this.toolRound = const [],
   });
 
-  ChatTurn withContent(String value) =>
-      ChatTurn(role: role, content: value, sources: sources);
+  ChatTurn withContent(String value) => ChatTurn(
+    role: role,
+    content: value,
+    sources: sources,
+    toolRound: toolRound,
+  );
 
-  ChatTurn withSources(List<WebResult> value) =>
-      ChatTurn(role: role, content: content, sources: value);
+  ChatTurn withSources(List<WebResult> value) => ChatTurn(
+    role: role,
+    content: content,
+    sources: value,
+    toolRound: toolRound,
+  );
+
+  ChatTurn withToolRound(List<ChatToolCall> value) => ChatTurn(
+    role: role,
+    content: content,
+    sources: sources,
+    toolRound: value,
+  );
 
   Map<String, Object?> toJson() => {
     'role': role,
     'content': content,
     if (sources.isNotEmpty) 'sources': [for (final s in sources) s.toJson()],
+    if (toolRound.isNotEmpty)
+      'toolRound': [for (final call in toolRound) call.toJson()],
   };
 
   static ChatTurn? fromJson(Object? value) {
@@ -508,7 +537,17 @@ class ChatTurn {
       final source = WebResult.fromJson(entry);
       if (source != null) sources.add(source);
     }
-    return ChatTurn(role: role, content: content, sources: sources);
+    final toolRound = <ChatToolCall>[];
+    for (final entry in (value['toolRound'] as List? ?? const [])) {
+      final call = ChatToolCall.fromJson(entry);
+      if (call != null) toolRound.add(call);
+    }
+    return ChatTurn(
+      role: role,
+      content: content,
+      sources: sources,
+      toolRound: toolRound,
+    );
   }
 }
 
@@ -768,6 +807,16 @@ class ChatSessionsController extends StateNotifier<ChatSessions> {
     _put(current.copyWith(turns: turns));
   }
 
+  /// Records the tool calls behind the reply now being written, so a follow-up
+  /// can replay what the tools returned.
+  void attachToolRound(List<ChatToolCall> calls) {
+    final current = state.active;
+    if (current == null || current.turns.isEmpty) return;
+    final turns = [...current.turns];
+    turns[turns.length - 1] = turns.last.withToolRound(calls);
+    _put(current.copyWith(turns: turns));
+  }
+
   /// Replaces the streaming reply's text. Not persisted; [finishExchange]
   /// does that once.
   void updateLast(String content) {
@@ -907,7 +956,7 @@ class ChatSessionsController extends StateNotifier<ChatSessions> {
     final kept = <ChatTurn>[];
     var chars = 0;
     for (var i = turns.length - 1; i >= 0; i--) {
-      chars += turns[i].content.length;
+      chars += _turnChars(turns[i]);
       // Never trim to nothing: one reply longer than the whole budget should
       // still be the thing that comes back, not an empty screen.
       if (kept.isNotEmpty && (kept.length >= _maxTurns || chars > _maxChars)) {
@@ -916,6 +965,16 @@ class ChatSessionsController extends StateNotifier<ChatSessions> {
       kept.insert(0, turns[i]);
     }
     return kept;
+  }
+
+  /// Characters a turn counts toward the history budget. Tool results and
+  /// arguments are stored on the turn, so they must count too.
+  static int _turnChars(ChatTurn turn) {
+    var chars = turn.content.length;
+    for (final call in turn.toolRound) {
+      chars += call.resultText.length + jsonEncode(call.arguments).length;
+    }
+    return chars;
   }
 }
 
@@ -1417,6 +1476,40 @@ final savedServerPortProvider = FutureProvider<int>((ref) async {
 
 // ─── startup ────────────────────────────────────────────────────────────────
 
+/// Where MCP server tokens are stored: platform secure storage, never
+/// SharedPreferences.
+final mcpTokenStoreProvider = Provider<McpTokenStore>(
+  (ref) => FlutterSecureTokenStore(),
+);
+
+/// Builds live connections; tests substitute a fake.
+final mcpConnectionFactoryProvider = Provider<McpConnectionFactory>(
+  (ref) =>
+      (config) => McpConnection(config: config),
+);
+
+/// Configured MCP servers and their live connections.
+final mcpServerRegistryProvider =
+    StateNotifierProvider<McpServerRegistryController, McpRegistryState>(
+      (ref) => McpServerRegistryController(
+        tokenStore: ref.watch(mcpTokenStoreProvider),
+        connectionFactory: ref.watch(mcpConnectionFactoryProvider),
+        grants: ref.watch(mcpToolGrantsProvider.notifier),
+      ),
+    );
+
+/// Per-tool permissions the user granted with "Always allow".
+final mcpToolGrantsProvider =
+    StateNotifierProvider<McpToolGrantsController, Set<String>>(
+      (ref) => McpToolGrantsController(),
+    );
+
+/// Whether [model]'s chat template can render tool calls. Reads the template
+/// off the UI isolate, so chat asks once per send; tests replace it.
+final modelSupportsToolsProvider = Provider<Future<bool> Function(LocalModel)>(
+  (ref) => GenerationSettingsStore.instance.supportsToolCalling,
+);
+
 /// Restores session state at launch.
 ///
 /// Runs once, behind the splash screen. Two jobs:
@@ -1472,7 +1565,19 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
   // Resume in background so the UI shell displays immediately without
   // waiting for Android IPC service checks, socket binding, or LAN interface scans.
   unawaited(_resumeServerIfConfigured(ref, prefs));
+
+  // 4. MCP servers: connect enabled ones in the background.
+  unawaited(connectMcpServersOnStartup(ref));
 });
+
+/// Connects every enabled MCP server in the background at launch. Never throws.
+Future<void> connectMcpServersOnStartup(Ref ref) async {
+  try {
+    await ref.read(mcpServerRegistryProvider.notifier).connectEnabled();
+  } catch (_) {
+    // MCP startup should never crash the app.
+  }
+}
 
 Future<void> _resumeServerIfConfigured(Ref ref, SharedPreferences prefs) async {
   try {
