@@ -103,6 +103,7 @@
   "serverEndpointOpenAiChat": "OpenAI chat",
   "serverEndpointOllamaChat": "Ollama chat",
   "serverEndpointEmbeddings": "Embeddings",
+  "serverEndpointMcp": "MCP server",
   "serverEndpointModels": "Installed models",
   "serverApiEndpointsTitle": "API Endpoints",
   "serverCopyCurlTooltip": "Copy cURL",

@@ -68,6 +68,7 @@
   "serverEndpointOpenAiChat": "OpenAI உரையாடல்",
   "serverEndpointOllamaChat": "Ollama உரையாடல்",
   "serverEndpointEmbeddings": "Embeddings",
+  "serverEndpointMcp": "MCP சேவகம்",
   "serverEndpointModels": "நிறுவிய அறிவுருக்கள்",
   "serverApiEndpointsTitle": "API endpoints",
   "serverCopyCurlTooltip": "cURL-ஐ நகலெடு",

@@ -506,6 +506,12 @@ abstract class AppLocalizations {
   /// **'Embeddings'**
   String get serverEndpointEmbeddings;
 
+  /// No description provided for @serverEndpointMcp.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server'**
+  String get serverEndpointMcp;
+
   /// No description provided for @serverEndpointModels.
   ///
   /// In en, this message translates to:

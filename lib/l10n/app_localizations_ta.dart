@@ -233,6 +233,9 @@ class AppLocalizationsTa extends AppLocalizations {
   String get serverEndpointEmbeddings => 'Embeddings';
 
   @override
+  String get serverEndpointMcp => 'MCP சேவகம்';
+
+  @override
   String get serverEndpointModels => 'நிறுவிய அறிவுருக்கள்';
 
   @override

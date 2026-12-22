@@ -232,6 +232,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverEndpointEmbeddings => 'Embeddings';
 
   @override
+  String get serverEndpointMcp => 'MCP server';
+
+  @override
   String get serverEndpointModels => 'Installed models';
 
   @override

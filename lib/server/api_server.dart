@@ -6,6 +6,7 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_router/shelf_router.dart';
 
+import '../mcp/mcp_model_server.dart';
 import 'routes/ollama_routes.dart';
 import 'routes/openai_routes.dart';
 
@@ -32,7 +33,12 @@ class ApiServerConfig {
 }
 
 class ApiServer {
+  ApiServer({McpModelBackend? mcpBackend})
+    : _mcpBackend = mcpBackend ?? ThinaiMcpModelBackend();
+
+  final McpModelBackend _mcpBackend;
   HttpServer? _server;
+  ThinaiMcpServer? _mcp;
   ApiServerConfig _config = const ApiServerConfig();
   Set<String> _tokens = const {};
   bool _tunnelAuth = false;
@@ -78,7 +84,16 @@ class ApiServer {
         ? InternetAddress.anyIPv4
         : InternetAddress.loopbackIPv4;
 
-    _server = await shelf_io.serve(handler, address, config.port);
+    final mcp = ThinaiMcpServer(backend: _mcpBackend);
+    await mcp.start();
+    _mcp = mcp;
+    try {
+      _server = await shelf_io.serve(handler, address, config.port);
+    } catch (_) {
+      _mcp = null;
+      await mcp.stop();
+      rethrow;
+    }
   }
 
   /// The full request pipeline, exposed so tests can drive it without
@@ -86,6 +101,7 @@ class ApiServer {
   Handler get handler {
     final root = Router();
 
+    root.all('/mcp', _proxyMcp);
     root.mount('/', ollamaRouter().call);
     root.mount('/', openAiRouter().call);
 
@@ -107,8 +123,105 @@ class ApiServer {
     _server = null;
     _tunnelAuth = false;
     await server?.close(force: true);
+    final mcp = _mcp;
+    _mcp = null;
+    await mcp?.stop();
+  }
+
+  /// Streams `/mcp` requests to the internal loopback MCP server.
+  ///
+  /// The SDK server owns its own raw [HttpServer], so it cannot share shelf's
+  /// socket. Proxying keeps one public port and lets the auth middleware
+  /// protect MCP exactly like the OpenAI and Ollama routes.
+  Future<Response> _proxyMcp(Request req) async {
+    final mcp = _mcp;
+    if (mcp == null) {
+      return Response(
+        503,
+        body: 'Thinai MCP server is not running.',
+        headers: {'content-type': 'text/plain'},
+      );
+    }
+
+    final client = HttpClient();
+    try {
+      final upstream = await client.openUrl(
+        req.method,
+        Uri.parse('http://127.0.0.1:${mcp.port}/mcp'),
+      );
+      req.headers.forEach((name, value) {
+        final lower = name.toLowerCase();
+        if (_hopByHopHeaders.contains(lower) ||
+            lower == 'host' ||
+            lower == 'content-length' ||
+            lower == 'accept-encoding') {
+          return;
+        }
+        upstream.headers.set(name, value);
+      });
+      upstream.headers.set(HttpHeaders.hostHeader, '127.0.0.1:${mcp.port}');
+
+      if (req.method == 'POST' ||
+          req.method == 'PUT' ||
+          req.method == 'PATCH') {
+        await upstream.addStream(req.read());
+      }
+
+      final response = await upstream.close();
+      final headers = <String, String>{};
+      response.headers.forEach((name, values) {
+        final lower = name.toLowerCase();
+        if (_hopByHopHeaders.contains(lower) || lower == 'content-length') {
+          return;
+        }
+        headers[name] = values.join(', ');
+      });
+
+      late final StreamController<List<int>> body;
+      StreamSubscription<List<int>>? subscription;
+      body = StreamController<List<int>>(
+        onListen: () {
+          subscription = response.listen(
+            body.add,
+            onError: (Object error, StackTrace stack) {
+              body.addError(error, stack);
+              client.close(force: true);
+              body.close();
+            },
+            onDone: () {
+              client.close(force: true);
+              body.close();
+            },
+            cancelOnError: true,
+          );
+        },
+        onCancel: () async {
+          await subscription?.cancel();
+          client.close(force: true);
+        },
+      );
+
+      return Response(response.statusCode, body: body.stream, headers: headers);
+    } catch (error) {
+      client.close(force: true);
+      return Response.internalServerError(
+        body: 'MCP proxy error: $error',
+        headers: {'content-type': 'text/plain'},
+      );
+    }
   }
 }
+
+const _hopByHopHeaders = {
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+};
 
 Middleware _corsMiddleware() {
   return (Handler inner) {
@@ -124,8 +237,10 @@ Middleware _corsMiddleware() {
 
 const _corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers':
+      'Content-Type, Authorization, Accept, mcp-session-id, '
+      'MCP-Protocol-Version, Last-Event-ID',
 };
 
 Response _healthz() => Response.ok(
