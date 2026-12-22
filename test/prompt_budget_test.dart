@@ -140,6 +140,48 @@ void main() {
         final fitted = fitToContext(messages, 1024, replyReserve: 200);
         expect(fitted.map((m) => m.role), ['user']);
       });
+
+      test('keeps the last user question and newest tool round when many '
+          'rounds overflow a small window', () {
+        final messages = <ChatMessage>[
+          const ChatMessage(role: 'system', content: 'be brief'),
+          const ChatMessage(role: 'user', content: 'what is the status?'),
+        ];
+        for (var round = 0; round < 5; round++) {
+          messages.add(
+            ChatMessage(
+              role: 'assistant',
+              content: '',
+              toolCalls: [
+                {
+                  'id': '$round',
+                  'type': 'function',
+                  'function': {'name': 'status', 'arguments': '{}'},
+                },
+              ],
+            ),
+          );
+          messages.add(
+            ChatMessage(role: 'tool', content: 'r' * 4000, toolName: 'status'),
+          );
+        }
+
+        final fitted = fitToContext(messages, 2048);
+
+        expect(
+          fitted.where((m) => m.role == 'user').map((m) => m.content),
+          contains('what is the status?'),
+        );
+        expect(_cost(fitted), lessThanOrEqualTo(2048 - kMinReplyReserve));
+        expect(fitted.where((m) => m.role == 'tool').length, 1);
+        final assistantIndex = fitted.indexWhere(
+          (m) => m.role == 'assistant' && m.toolCalls != null,
+        );
+        expect(assistantIndex, greaterThanOrEqualTo(0));
+        expect(fitted[assistantIndex + 1].role, 'tool');
+        expect(fitted[assistantIndex + 1].content, 'r' * 4000);
+        expect(fitted.where((m) => m.role == 'tool').single.toolName, 'status');
+      });
     });
 
     test('keeps tool metadata on a shortened message', () {

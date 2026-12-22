@@ -54,7 +54,10 @@ List<ChatMessage> fitToContext(
   );
 
   final result = [...messages];
-  if (cost(result) <= budget) return result;
+  bool over() => cost(result) > budget;
+  if (!over()) return result;
+
+  int firstDroppable() => result.first.role == 'system' ? 1 : 0;
 
   // A call message and the results that answer it are one unit: a template
   // renders a tool message only against the assistant turn that asked for it,
@@ -62,43 +65,59 @@ List<ChatMessage> fitToContext(
   void removeAt(int index) {
     final message = result.removeAt(index);
     if (message.toolCalls == null) return;
-    while (index < result.length - 1 && result[index].role == 'tool') {
+    while (index < result.length && result[index].role == 'tool') {
       result.removeAt(index);
     }
   }
 
-  // 1. Earlier turns, oldest first. The leading system message and the final
-  //    message are never dropped here.
-  final firstDroppable = result.first.role == 'system' ? 1 : 0;
-  while (result.length - firstDroppable > 1 && cost(result) > budget) {
-    removeAt(firstDroppable);
+  // 1. Earlier turns, oldest first, stopping before the last user message so
+  //    the question being answered is never dropped. The leading system
+  //    message and the final message are never dropped here.
+  while (over()) {
+    final start = firstDroppable();
+    final lastUser = result.lastIndexWhere((m) => m.role == 'user');
+    final boundary = lastUser < 0 ? result.length - 1 : lastUser;
+    if (start >= boundary) break;
+    removeAt(start);
     // A reply left without the question it answered reads to the model as
     // the start of the conversation; drop it too.
-    if (result.length - firstDroppable > 1 &&
-        result[firstDroppable].role == 'assistant') {
-      removeAt(firstDroppable);
-    }
-    // A result whose call went with an earlier turn cannot be rendered.
-    while (result.length - firstDroppable > 1 &&
-        result[firstDroppable].role == 'tool') {
-      result.removeAt(firstDroppable);
+    final next = firstDroppable();
+    final pinned = result.lastIndexWhere((m) => m.role == 'user');
+    final nextBoundary = pinned < 0 ? result.length - 1 : pinned;
+    if (next < nextBoundary &&
+        next < result.length &&
+        result[next].role == 'assistant') {
+      removeAt(next);
     }
   }
-  if (cost(result) <= budget) return result;
+  if (!over()) return result;
 
-  // 2. Shorten what is left, system message first.
-  // The final index is read on each pass: dropping the system message
-  // shifts the final turn down to 0.
-  for (final finalTurn in [false, true]) {
-    final index = finalTurn ? result.length - 1 : 0;
-    final over = cost(result) - budget;
-    if (over <= 0) break;
+  // 2. Tool rounds in the current turn, oldest first, keeping the newest one
+  //    paired with the question still on the table.
+  while (over()) {
+    final lastUser = result.lastIndexWhere((m) => m.role == 'user');
+    final from = lastUser < 0 ? 0 : lastUser + 1;
+    final rounds = <int>[
+      for (var i = from; i < result.length; i++)
+        if (result[i].role == 'assistant' && result[i].toolCalls != null) i,
+    ];
+    if (rounds.length <= 1) break;
+    removeAt(rounds.first);
+  }
+  if (!over()) return result;
+
+  // 3. Shorten what is left, system message first, then trailing messages
+  //    from the end while keeping the last user question intact as long as
+  //    possible.
+  void shortenAt(int index, {required bool canRemove}) {
+    final excess = cost(result) - budget;
+    if (excess <= 0 || index < 0 || index >= result.length) return;
     final message = result[index];
     final keepChars =
-        message.content.length - (over * kCharsPerToken).ceil() - 1;
-    if (keepChars <= 0 && index != result.length - 1) {
+        message.content.length - (excess * kCharsPerToken).ceil() - 1;
+    if (keepChars <= 0 && canRemove && result.length > 1) {
       result.removeAt(index);
-      continue;
+      return;
     }
     result[index] = ChatMessage(
       role: message.role,
@@ -107,6 +126,18 @@ List<ChatMessage> fitToContext(
       toolName: message.toolName,
     );
   }
+
+  if (over() && result.first.role == 'system') {
+    shortenAt(0, canRemove: result.length > 1);
+  }
+  if (!over()) return result;
+
+  final lastUser = result.lastIndexWhere((m) => m.role == 'user');
+  final pinned = lastUser < 0 ? result.length - 1 : lastUser;
+  for (var i = result.length - 1; i > pinned && over(); i--) {
+    shortenAt(i, canRemove: false);
+  }
+  if (over()) shortenAt(result.length - 1, canRemove: false);
   return result;
 }
 
