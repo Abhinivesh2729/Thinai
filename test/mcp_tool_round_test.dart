@@ -21,6 +21,8 @@ class _NoTokens implements McpTokenStore {
   Future<String?> read(String serverId) async => null;
   @override
   Future<void> write(String serverId, String token) async {}
+  @override
+  Future<Set<String>> serverIds() async => {};
 }
 
 class _FakeRegistry extends McpServerRegistryController {

@@ -23,6 +23,9 @@ class _MemoryTokenStore implements McpTokenStore {
 
   @override
   Future<bool> hasToken(String serverId) async => values.containsKey(serverId);
+
+  @override
+  Future<Set<String>> serverIds() async => values.keys.toSet();
 }
 
 void main() {
