@@ -16,6 +16,7 @@ import 'package:local_llm/server/api_server.dart';
 import 'package:local_llm/state/providers.dart';
 import 'package:local_llm/ui/pages/about_page.dart';
 import 'package:local_llm/ui/pages/contact_support_page.dart';
+import 'package:local_llm/ui/pages/mcp_servers_page.dart';
 import 'package:local_llm/ui/pages/settings_page.dart';
 import 'package:local_llm/ui/widgets/gpu_settings_card.dart';
 import 'package:local_llm/ui/widgets/model_settings_sheet.dart';
@@ -174,10 +175,12 @@ void main() {
         'Hardware',
         'Model & Storage',
         'Local Server',
+        'MCP servers',
         'About & Help',
       ]) {
         expect(find.text(title), findsOneWidget);
       }
+      await tester.scrollUntilVisible(find.text('Erode, Tamilnadu'), 200);
       expect(find.text('Erode, Tamilnadu'), findsOneWidget);
     });
 
@@ -186,6 +189,7 @@ void main() {
       ('Hardware', HardwareSettingsPage),
       ('Model & Storage', ModelStorageSettingsPage),
       ('Local Server', LocalServerSettingsPage),
+      ('MCP servers', McpServersPage),
       ('About & Help', AboutGuidanceSettingsPage),
     ]) {
       testWidgets('tapping $tile opens its page', (tester) async {

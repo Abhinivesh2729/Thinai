@@ -1,3 +1,22 @@
+/// A function the model may call, in OpenAI's `tools[].function` shape.
+///
+/// llama.cpp handles tool calling itself: given these, it picks the template's
+/// tool syntax and constrains sampling to it, so the model can only emit a
+/// well-formed call.
+class ToolSpec {
+  final String name;
+  final String description;
+
+  /// JSON Schema for the arguments object.
+  final Map<String, dynamic> parameters;
+
+  const ToolSpec({
+    required this.name,
+    this.description = '',
+    this.parameters = const {'type': 'object', 'properties': {}},
+  });
+}
+
 /// One message in a conversation sent to the model.
 ///
 /// Its own file, free of the native engine, so code that only shapes prompts —

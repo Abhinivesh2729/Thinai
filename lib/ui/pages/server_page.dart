@@ -1512,6 +1512,8 @@ class _DeveloperQuickStartCardState extends State<_DeveloperQuickStartCard> {
                 _buildTab(3, 'JSON', Icons.data_object_rounded),
                 const SizedBox(width: 8),
                 _buildTab(4, 'Ollama', Icons.cloud_sync_rounded),
+                const SizedBox(width: 8),
+                _buildTab(5, 'MCP', Icons.hub_outlined),
               ],
             ),
           ),
@@ -1526,7 +1528,8 @@ class _DeveloperQuickStartCardState extends State<_DeveloperQuickStartCard> {
               1 => _buildPythonTab(scheme, openAiBase, isDark),
               2 => _buildCurlTab(scheme, openAiBase, isDark),
               3 => _buildChatJsonTab(scheme, openAiBase, isDark),
-              _ => _buildOllamaTab(scheme, ollamaBase, isDark),
+              4 => _buildOllamaTab(scheme, ollamaBase, isDark),
+              _ => _buildMcpTab(scheme, ollamaBase, isDark),
             },
           ),
         ],
@@ -1725,6 +1728,28 @@ ${lan ? '  -H "Authorization: Bearer $key" \\\n' : ''}  -d '{
       ],
     );
   }
+
+  Widget _buildMcpTab(ColorScheme scheme, String mcpBase, bool isDark) {
+    final lan = widget.apiKey != null;
+    return _VsCodeTerminalBox(
+      tabs: [
+        _keyedTab(
+          filename: 'mcp.json',
+          language: 'json',
+          icon: Icons.hub_outlined,
+          code: (key) =>
+              '''{
+  "mcpServers": {
+    "thinai": {
+      "type": "http",
+      "url": "$mcpBase/mcp"${lan ? ',\n      "headers": {"Authorization": "Bearer $key"}' : ''}
+    }
+  }
+}''',
+        ),
+      ],
+    );
+  }
 }
 
 // ─── 5. FULL-WIDTH CLEAN API ENDPOINTS SECTION ───────────────────────────────
@@ -1896,6 +1921,47 @@ class _ApiEndpointsSectionState extends State<_ApiEndpointsSection> {
             '  "usage": {\n'
             '    "prompt_tokens": 4,\n'
             '    "total_tokens": 4\n'
+            '  }\n'
+            '}',
+      ),
+      _EndpointItem(
+        method: 'POST',
+        path: '/mcp',
+        title: l10n.serverEndpointMcp,
+        curl:
+            'curl ${widget.base}/mcp \\\n'
+            '  -H "Content-Type: application/json" \\\n'
+            '  -H "Accept: application/json, text/event-stream" \\\n'
+            '$authLine'
+            '  -d \'{\n'
+            '    "jsonrpc": "2.0",\n'
+            '    "id": 1,\n'
+            '    "method": "initialize",\n'
+            '    "params": {\n'
+            '      "protocolVersion": "2025-06-18",\n'
+            '      "capabilities": {},\n'
+            '      "clientInfo": {"name": "curl", "version": "1.0"}\n'
+            '    }\n'
+            '  }\'',
+        requestJson:
+            '{\n'
+            '  "jsonrpc": "2.0",\n'
+            '  "id": 1,\n'
+            '  "method": "initialize",\n'
+            '  "params": {\n'
+            '    "protocolVersion": "2025-06-18",\n'
+            '    "capabilities": {},\n'
+            '    "clientInfo": {"name": "curl", "version": "1.0"}\n'
+            '  }\n'
+            '}',
+        responseJson:
+            '{\n'
+            '  "jsonrpc": "2.0",\n'
+            '  "id": 1,\n'
+            '  "result": {\n'
+            '    "protocolVersion": "2025-06-18",\n'
+            '    "capabilities": {"tools": {}},\n'
+            '    "serverInfo": {"name": "Thinai", "version": "2.6.2"}\n'
             '  }\n'
             '}',
       ),

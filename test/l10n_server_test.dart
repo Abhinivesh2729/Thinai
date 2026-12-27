@@ -99,8 +99,10 @@ void main() {
       expect(find.text('விரைவுத் தொடக்கம்'), findsOneWidget);
       expect(find.text('API endpoints'), findsOneWidget);
       expect(find.text('நிறுவிய அறிவுருக்கள்'), findsOneWidget);
+      expect(find.text('MCP சேவகம்'), findsOneWidget);
       // Code samples and endpoint paths stay as they are.
       expect(find.text('/v1/chat/completions'), findsOneWidget);
+      expect(find.text('/mcp'), findsOneWidget);
       expect(find.text('Running'), findsNothing);
       expect(find.text('Quick start'), findsNothing);
     });
