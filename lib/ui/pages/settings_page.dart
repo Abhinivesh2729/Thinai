@@ -16,6 +16,7 @@ import '../widgets/tamil_glossary_dialog.dart';
 import 'about_page.dart';
 import 'benchmark_page.dart';
 import 'contact_support_page.dart';
+import 'mcp_servers_page.dart';
 import 'system_prompt_page.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -103,6 +104,16 @@ class SettingsPage extends ConsumerWidget {
                       MaterialPageRoute(
                         builder: (_) => const LocalServerSettingsPage(),
                       ),
+                    );
+                  },
+                ),
+                const _TileDivider(),
+                _SectionNavTile(
+                  icon: Icons.hub_rounded,
+                  title: context.l10n.settingsMcpServers,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const McpServersPage()),
                     );
                   },
                 ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -11,6 +12,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../chat/attachment_error.dart';
+import '../../chat/chat_prompt.dart';
+import '../../chat/chat_tool_turn.dart';
 import '../../chat/document_attachment.dart';
 import '../../chat/image_attachment.dart';
 import '../../chat/prompt_budget.dart';
@@ -18,88 +21,15 @@ import '../../chat/system_prompt.dart';
 import '../../llm/generation_settings.dart';
 import '../../l10n/l10n.dart';
 import '../../llm/llm_engine.dart';
+import '../../mcp/mcp_tool_bridge.dart';
+import '../../mcp/mcp_tool_round.dart';
 import '../../state/providers.dart';
 import '../../web/web_search.dart';
 import '../widgets/chat_drawer.dart';
 import '../widgets/coach_mark_targets.dart';
 import '../widgets/markdown_text.dart';
+import '../widgets/mcp_tool_permission_dialog.dart';
 import '../widgets/model_settings_sheet.dart';
-
-/// Builds the message list sent to the model, with same-role neighbours merged.
-///
-/// Chat templates such as Gemma's require the roles to strictly alternate and
-/// `raise_exception` rather than degrade when they do not. A reply stopped
-/// before it produced anything leaves an empty assistant turn, which is not
-/// worth sending, and dropping it would put two user messages back to back —
-/// poisoning not just that send but every later one in the conversation, since
-/// the empty turn stays in the history. Merging neighbours keeps the transcript
-/// sendable without discarding anything the user wrote.
-List<ChatMessage> _promptFrom(
-  List<ChatTurn> turns,
-  String pending, {
-  String systemPrompt = '',
-  DocumentAttachment? document,
-  ImageAttachment? image,
-  WebSearchResults? search,
-}) {
-  // Results the last reply was built from. A follow-up — "what is the model
-  // name" after an answer about the latest models — is asked of a history
-  // that holds the question and the reply but not what they were based on, so
-  // they go back in unless this turn ran a search of its own.
-  final recall =
-      search == null && turns.isNotEmpty && turns.last.role == 'assistant'
-      ? turns.last.sources
-      : const <WebResult>[];
-  final messages = <ChatMessage>[];
-
-  void add(String role, String content) {
-    if (content.isEmpty) return;
-    final last = messages.isEmpty ? null : messages.last;
-    if (last != null && last.role == role) {
-      messages[messages.length - 1] = ChatMessage(
-        role: role,
-        content: '${last.content}\n\n$content',
-      );
-      return;
-    }
-    messages.add(ChatMessage(role: role, content: content));
-  }
-
-  // The user's system prompt opens the conversation. The document and search
-  // lines below merge into the same system message after it, so a template
-  // that allows only one still renders.
-  add('system', systemPrompt.trim());
-
-  // The document follows, as a system message: it belongs to the conversation
-  // rather than to one turn, so every follow-up question can still see it
-  // without the text being repeated into the history.
-  if (document != null) {
-    add('system', documentSystemMessage(document));
-  }
-  // One line about the search, merged into the same system message rather than
-  // opening a second one — several templates allow only one, and a prompt the
-  // template refuses to render fails the whole turn. The results themselves go
-  // with the question, where a small model will actually use them.
-  final searched = search != null && search.isNotEmpty;
-  if (searched || recall.isNotEmpty) {
-    add('system', kWebSearchSystemLine);
-  }
-
-  for (final turn in turns) {
-    add(turn.role, turn.content);
-  }
-
-  final asked = searched
-      ? webSearchPrompt(search, pending)
-      : recall.isNotEmpty
-      ? webRecallPrompt(recall, pending)
-      : pending;
-  // The image goes on the user's own turn rather than a system message: the
-  // native side finds it wherever it lands in the prompt, but these models
-  // were trained with the picture attached to the question about it.
-  add('user', promptWithImage(image, asked));
-  return messages;
-}
 
 /// Size of the round button left of the message field, and of the icon in it.
 const double kComposerButton = 40;
@@ -153,6 +83,19 @@ class ChatPage extends ConsumerStatefulWidget {
   ConsumerState<ChatPage> createState() => _ChatPageState();
 }
 
+class _ActiveTurn {
+  /// Set by stop and never cleared: work resuming after the turn was wound up
+  /// still sees it and must not continue.
+  bool stopped = false;
+
+  /// True while the tool permission dialog for this turn is on screen.
+  bool dialogOpen = false;
+
+  /// Completes when stop ends the turn, so the page need not wait for the
+  /// engine or a tool call to wind down.
+  final Completer<void> done = Completer<void>();
+}
+
 class _ChatPageState extends ConsumerState<ChatPage> {
   final _input = TextEditingController();
 
@@ -170,17 +113,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   /// model has been given anything to answer from.
   bool _searching = false;
 
-  /// Set when stop is pressed during that search. The reply never starts;
-  /// [_send] sees this when the search returns and winds the turn up.
-  bool _abandonTurn = false;
+  /// The tool a running round is calling, while it waits for an answer.
+  ({String tool, String server})? _toolStatus;
 
-  /// The reply in flight. Held so stopping can detach from it immediately
-  /// rather than waiting for the engine to wind down natively.
-  StreamSubscription<LlmToken>? _reply;
-
-  /// Completes when the current turn is over, whether the model finished, the
-  /// stream failed, or the user pressed stop.
-  Completer<void>? _turnDone;
+  /// State for the turn in flight, if any.
+  _ActiveTurn? _activeTurn;
 
   /// Whether arriving tokens should keep the newest message in view. Cleared
   /// the moment the user drags back through the conversation, so reading an
@@ -211,7 +148,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   @override
   void dispose() {
-    _reply?.cancel();
     _searchCancel?.cancel();
     _input.dispose();
     _scroll.dispose();
@@ -412,6 +348,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     // stream into is added to the conversation.
     final priorTurns = ref.read(chatSessionsProvider).activeTurns;
 
+    final turn = _ActiveTurn();
+    _activeTurn = turn;
     history.startExchange(text);
     _input.clear();
     setState(() {
@@ -430,29 +368,33 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     if (!mounted) return;
     // Stop pressed while the search was still out: the turn ends here, leaving
     // the empty reply the same "Stopped" bubble a cancelled generation does.
-    if (_abandonTurn) {
-      _abandonTurn = false;
-      setState(() {
-        _generating = false;
-        _searching = false;
-      });
+    if (turn.stopped) {
       // Sources under a reply that was never written would credit an answer
       // that does not exist.
-      history.attachSources(const []);
-      await history.finishExchange();
+      if (searchWeb) history.attachSources(const []);
+      await _finishStoppedTurn(history, turn);
       return;
     }
 
     // The model's context window and temperature, as set from the tune button
     // — the same values the API server uses for it.
     final options = await GenerationSettingsStore.instance.optionsFor(model);
+    if (!mounted) return;
+    if (turn.stopped) {
+      await _finishStoppedTurn(history, turn);
+      return;
+    }
 
     final systemPrompt = await ref
         .read(systemPromptProvider.notifier)
         .current();
     if (!mounted) return;
+    if (turn.stopped) {
+      await _finishStoppedTurn(history, turn);
+      return;
+    }
 
-    final prompt = _promptFrom(
+    final prompt = promptFrom(
       priorTurns,
       text,
       systemPrompt: systemPrompt,
@@ -461,52 +403,150 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       search: search,
     );
 
-    final turnDone = Completer<void>();
-    _turnDone = turnDone;
-    _reply = ref
-        .read(llmEngineProvider)
-        // Trimmed to the window it is sent to: a chat that outgrew it — or had
-        // its window turned down — would otherwise fail every message.
-        .chat(
-          fitToContext(prompt, options.contextSize),
-          modelPath: model.path,
-          options: options,
-        )
-        .listen(
-          (token) {
-            if (!mounted) return;
-            // Kept out of the transcript: an error stored as the reply is read
-            // back to the model as prior assistant output on every later turn.
-            if (token.isError) {
+    // Tools are offered only when the model's template can render them and a
+    // connected server actually has one. Anything else keeps the plain path.
+    final registryState = ref.read(mcpServerRegistryProvider);
+    final registry = ref.read(mcpServerRegistryProvider.notifier);
+    final bridge = McpToolBridge.fromServers(
+      registryState.loaded ? registryState.servers : const [],
+    );
+    final toolsOn =
+        bridge.specs.isNotEmpty &&
+        await ref.read(modelSupportsToolsProvider)(model);
+    if (!mounted) return;
+    final specs = toolsOn ? bridge.specs : const <ToolSpec>[];
+    final grants = ref.read(mcpToolGrantsProvider.notifier);
+    if (toolsOn) await grants.ensureLoaded();
+    if (!mounted) return;
+    if (turn.stopped) {
+      await _finishStoppedTurn(history, turn);
+      return;
+    }
+
+    // The schemas travel in the prompt, so they take room from the same
+    // window the transcript has to fit in.
+    final schemaTokens = estimateTokens(
+      jsonEncode([
+        for (final spec in specs)
+          {
+            'name': spec.name,
+            'description': spec.description,
+            'parameters': spec.parameters,
+          },
+      ]),
+    );
+
+    // ChatToolTurn hands over the whole bubble text, including earlier rounds.
+    void onText(String full) {
+      if (!mounted || !_generating || turn.stopped) return;
+      history.updateLast(full);
+      if (_toolStatus != null) setState(() => _toolStatus = null);
+      _stickToBottom();
+    }
+
+    final toolTurn = ChatToolTurn(
+      chat: (messages, {tools = const [], toolChoice}) => ref
+          .read(llmEngineProvider)
+          .chat(
+            fitToContext(
+              messages,
+              options.contextSize,
+              extraTokens: schemaTokens,
+            ),
+            modelPath: model.path,
+            options: options,
+            tools: tools,
+            toolChoice: toolChoice,
+          )
+          .map((token) {
+            if (!token.isError) return token;
+            // A failure is not reply text: the bubble stays empty and a snack
+            // bar carries it, exactly as on the plain chat path.
+            if (mounted) {
               _toast(_briefly(token.full), lasting: const Duration(seconds: 6));
-              return;
             }
-            history.updateLast(token.full);
-            _stickToBottom();
-          },
-          onError: (Object e) {
-            if (mounted) _toast(context.l10n.chatErrorGeneric('$e'));
-            if (!turnDone.isCompleted) turnDone.complete();
-          },
-          onDone: () {
-            if (!turnDone.isCompleted) turnDone.complete();
-          },
-          cancelOnError: true,
-        );
+            return const LlmToken(delta: '', full: '', done: true);
+          }),
+      runner: McpToolRoundRunner(
+        registry: registry,
+        bridge: bridge,
+        grants: grants,
+        askPermission: (tool, arguments) async {
+          if (!mounted || turn.stopped) return ToolPermission.deny;
+          turn.dialogOpen = true;
+          try {
+            final choice = await showMcpToolPermissionDialog(
+              context,
+              toolName: tool.tool.name,
+              serverName: tool.serverName,
+              arguments: arguments,
+            );
+            return turn.stopped ? ToolPermission.deny : choice;
+          } finally {
+            turn.dialogOpen = false;
+          }
+        },
+        isCancelled: () => turn.stopped,
+        onCalling: (tool) {
+          if (!mounted) return;
+          setState(
+            () => _toolStatus = (tool: tool.tool.name, server: tool.serverName),
+          );
+        },
+      ),
+    );
 
-    await turnDone.future;
+    final run = toolTurn
+        .run(
+          prompt,
+          specs: specs,
+          onText: onText,
+          cancelled: () => turn.stopped,
+        )
+        .then<ChatToolTurnResult?>((result) => result)
+        .catchError((Object e) {
+          if (mounted && !turn.stopped) {
+            _toast(context.l10n.chatErrorGeneric('$e'));
+          }
+          return null;
+        });
+    // Stop completes [turn.done] at once rather than waiting for the engine to
+    // wind down, so the button is immediate exactly as it was before tools.
+    final result = await Future.any([
+      run,
+      turn.done.future.then<ChatToolTurnResult?>((_) => null),
+    ]);
 
-    // Detaching here stops a reply the native side is still winding down after
-    // a stop from writing any more text into the bubble.
-    final reply = _reply;
-    _reply = null;
-    _turnDone = null;
-    await reply?.cancel();
+    if (!turn.stopped && result != null && result.calls.isNotEmpty) {
+      history.attachToolRound(result.calls);
+    }
 
     // Persists whatever was produced, including a reply cut short by the
     // stop button or an error.
     await history.finishExchange();
-    if (mounted) setState(() => _generating = false);
+    if (mounted) {
+      setState(() {
+        _generating = false;
+        _toolStatus = null;
+      });
+    }
+    if (identical(_activeTurn, turn)) _activeTurn = null;
+  }
+
+  /// Finishes a turn stopped before the model was given anything to answer.
+  Future<void> _finishStoppedTurn(
+    ChatSessionsController history,
+    _ActiveTurn turn,
+  ) async {
+    await history.finishExchange();
+    if (mounted) {
+      setState(() {
+        _generating = false;
+        _searching = false;
+        _toolStatus = null;
+      });
+    }
+    if (identical(_activeTurn, turn)) _activeTurn = null;
   }
 
   /// Ends the reply in flight. The engine is told to cancel, and the UI stops
@@ -514,19 +554,25 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   /// acknowledge, so the button is always immediate.
   void _stop() {
     if (!_generating) return;
+    final turn = _activeTurn;
+    if (turn == null) return;
     // Nothing has been handed to the engine yet: the search is what is in
     // flight, and its answer is dropped when it lands.
     if (_searching) {
+      turn.stopped = true;
       _searchCancel?.cancel();
-      setState(() {
-        _abandonTurn = true;
-        _searching = false;
-      });
+      setState(() => _searching = false);
       return;
     }
+    turn.stopped = true;
+    if (turn.dialogOpen) {
+      turn.dialogOpen = false;
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop(ToolPermission.deny);
+      }
+    }
     ref.read(llmEngineProvider).cancelCurrent();
-    final turnDone = _turnDone;
-    if (turnDone != null && !turnDone.isCompleted) turnDone.complete();
+    if (!turn.done.isCompleted) turn.done.complete();
   }
 
   /// Turns automatic web search on or off.
@@ -694,6 +740,15 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                             // forever would be a lie.
                             pending: _generating && i == messages.length - 1,
                             searching: _searching && i == messages.length - 1,
+                            statusLine:
+                                _generating &&
+                                    i == messages.length - 1 &&
+                                    _toolStatus != null
+                                ? context.l10n.mcpToolCalling(
+                                    _toolStatus!.tool,
+                                    _toolStatus!.server,
+                                  )
+                                : null,
                           ),
                         ),
                       ),
@@ -1565,10 +1620,14 @@ class _MessageBubble extends StatelessWidget {
   /// yet typing looks like the model has stalled.
   final bool searching;
 
+  /// What the running tool round is doing, while it is waiting for an answer.
+  final String? statusLine;
+
   const _MessageBubble({
     required this.msg,
     this.pending = false,
     this.searching = false,
+    this.statusLine,
   });
 
   void _copyText(BuildContext context, String text) {
@@ -1702,6 +1761,34 @@ class _MessageBubble extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (statusLine != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.handyman_outlined,
+                    size: 14,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      statusLine!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: msg.content.isEmpty
@@ -1745,6 +1832,41 @@ class _MessageBubble extends StatelessWidget {
                     cursorColor: const Color(0xFF2CA048),
                   ),
           ),
+          // Tools the reply used, said plainly: the results themselves stay in
+          // the prompt, where they belong, rather than in the transcript.
+          if (msg.toolRound.any((call) => !call.denied))
+            Padding(
+              padding: const EdgeInsets.only(left: 16, top: 6, right: 16),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.handyman_outlined,
+                    size: 13,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      context.l10n.mcpToolsUsed(
+                        {
+                          for (final call in msg.toolRound)
+                            if (!call.denied)
+                              '${call.serverName} · ${call.toolName}',
+                        }.join(', '),
+                      ),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           // Action row: Minimalist icon buttons like ChatGPT
           if (msg.content.isNotEmpty && !pending)
             Padding(

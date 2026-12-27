@@ -81,6 +81,175 @@ void main() {
       expect(_cost(fitted), lessThanOrEqualTo(1024 - kMinReplyReserve));
     });
 
+    test('with no budget left, keeps the last user question over a trailing '
+        'tool result', () {
+      final messages = [
+        const ChatMessage(role: 'user', content: 'question'),
+        const ChatMessage(
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            {'id': '1', 'type': 'function'},
+          ],
+        ),
+        const ChatMessage(role: 'tool', content: 'result', toolName: 'x'),
+      ];
+      final fitted = fitToContext(messages, 100);
+      expect(fitted, hasLength(1));
+      expect(fitted.single.role, 'user');
+      expect(fitted.single.content, 'question');
+    });
+
+    test('shortens an oversized last question before dropping trailing tool '
+        'data', () {
+      final messages = [
+        ChatMessage(role: 'user', content: 'u' * 10000 + 'END'),
+        const ChatMessage(
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            {
+              'id': '1',
+              'type': 'function',
+              'function': {'name': 'x', 'arguments': '{}'},
+            },
+          ],
+        ),
+        ChatMessage(role: 'tool', content: 'r' * 10000, toolName: 'x'),
+      ];
+      final fitted = fitToContext(messages, 1024);
+      expect(fitted.first.role, 'user');
+      expect(fitted.first.content, endsWith('END'));
+      expect(fitted.first.content.length, lessThan(10003));
+      expect(_cost(fitted), lessThanOrEqualTo(1024 - kMinReplyReserve));
+    });
+
+    test('drops a trailing tool round whose call payload still overflows', () {
+      final messages = [
+        const ChatMessage(role: 'user', content: 'question'),
+        ChatMessage(
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            {
+              'id': '0',
+              'type': 'function',
+              'function': {'name': 'x' * 4000, 'arguments': '{}'},
+            },
+          ],
+        ),
+        const ChatMessage(role: 'tool', content: 'ok', toolName: 'x'),
+      ];
+      final fitted = fitToContext(messages, 1024);
+      expect(fitted, hasLength(1));
+      expect(fitted.single.role, 'user');
+      expect(fitted.single.content, 'question');
+      expect(_cost(fitted), lessThanOrEqualTo(1024 - kMinReplyReserve));
+    });
+
+    group('tool calls', () {
+      test('extraTokens forces earlier turns out', () {
+        final messages = [
+          ChatMessage(role: 'user', content: 'a' * 3200),
+          ChatMessage(role: 'assistant', content: 'b' * 3200),
+          const ChatMessage(role: 'user', content: 'next?'),
+        ];
+        expect(fitToContext(messages, 2600, replyReserve: 64), messages);
+        expect(
+          fitToContext(messages, 2600, replyReserve: 64, extraTokens: 800),
+          hasLength(1),
+        );
+      });
+
+      test('tool call payloads count toward the cost', () {
+        final messages = [
+          ChatMessage(
+            role: 'assistant',
+            content: '',
+            toolCalls: [
+              {
+                'id': '0_0',
+                'type': 'function',
+                'function': {'name': 'x' * 4000, 'arguments': '{}'},
+              },
+            ],
+          ),
+          const ChatMessage(role: 'user', content: 'next?'),
+        ];
+        expect(fitToContext(messages, 1024, replyReserve: 200), hasLength(1));
+      });
+
+      test('dropping a call also drops its results', () {
+        final messages = [
+          ChatMessage(role: 'user', content: 'q' * 3200),
+          const ChatMessage(
+            role: 'assistant',
+            content: '',
+            toolCalls: [
+              {'id': '1_0', 'type': 'function'},
+              {'id': '1_1', 'type': 'function'},
+            ],
+          ),
+          ChatMessage(role: 'tool', content: 'r' * 3200, toolName: 'x'),
+          const ChatMessage(role: 'user', content: 'next?'),
+        ];
+        final fitted = fitToContext(messages, 1024, replyReserve: 200);
+        expect(fitted.map((m) => m.role), ['user']);
+        expect(fitted.single.content, 'next?');
+      });
+
+      test('a tool message left at the head is dropped', () {
+        final messages = [
+          ChatMessage(role: 'tool', content: 'r' * 3200, toolName: 'x'),
+          const ChatMessage(role: 'user', content: 'next?'),
+        ];
+        final fitted = fitToContext(messages, 1024, replyReserve: 200);
+        expect(fitted.map((m) => m.role), ['user']);
+      });
+
+      test('keeps the last user question and newest tool round when many '
+          'rounds overflow a small window', () {
+        final messages = <ChatMessage>[
+          const ChatMessage(role: 'system', content: 'be brief'),
+          const ChatMessage(role: 'user', content: 'what is the status?'),
+        ];
+        for (var round = 0; round < 5; round++) {
+          messages.add(
+            ChatMessage(
+              role: 'assistant',
+              content: '',
+              toolCalls: [
+                {
+                  'id': '$round',
+                  'type': 'function',
+                  'function': {'name': 'status', 'arguments': '{}'},
+                },
+              ],
+            ),
+          );
+          messages.add(
+            ChatMessage(role: 'tool', content: 'r' * 4000, toolName: 'status'),
+          );
+        }
+
+        final fitted = fitToContext(messages, 2048);
+
+        expect(
+          fitted.where((m) => m.role == 'user').map((m) => m.content),
+          contains('what is the status?'),
+        );
+        expect(_cost(fitted), lessThanOrEqualTo(2048 - kMinReplyReserve));
+        expect(fitted.where((m) => m.role == 'tool').length, 1);
+        final assistantIndex = fitted.indexWhere(
+          (m) => m.role == 'assistant' && m.toolCalls != null,
+        );
+        expect(assistantIndex, greaterThanOrEqualTo(0));
+        expect(fitted[assistantIndex + 1].role, 'tool');
+        expect(fitted[assistantIndex + 1].content, 'r' * 4000);
+        expect(fitted.where((m) => m.role == 'tool').single.toolName, 'status');
+      });
+    });
+
     test('keeps tool metadata on a shortened message', () {
       final messages = [
         ChatMessage(
