@@ -17,6 +17,8 @@ import 'about_page.dart';
 import 'benchmark_page.dart';
 import 'contact_support_page.dart';
 import 'system_prompt_page.dart';
+import 'thiran/thiran_store_page.dart';
+import 'thiran/thiran_text.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // MAIN SETTINGS HUB PAGE (Apple-Inspired AI Cards Experience)
@@ -66,6 +68,18 @@ class SettingsPage extends ConsumerWidget {
                     Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => const SystemPromptPage(),
+                      ),
+                    );
+                  },
+                ),
+                const _TileDivider(),
+                _SectionNavTile(
+                  icon: Icons.auto_awesome_rounded,
+                  title: tr(context, 'Skills', 'திறன்கள்'),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const ThiranStorePage(),
                       ),
                     );
                   },
