@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_llm/llm/llm_engine.dart';
 import 'package:local_llm/mcp/mcp_connection.dart';
+import 'package:local_llm/mcp/mcp_exceptions.dart';
 import 'package:local_llm/mcp/mcp_model_server.dart';
 import 'package:local_llm/models_repo/model_store.dart';
 
@@ -53,6 +54,7 @@ void main() {
       connection = McpConnection(
         config: McpConnectionConfig(
           endpoint: Uri.parse('http://127.0.0.1:${server.port}/mcp'),
+          accessToken: server.proxySecret,
         ),
       );
       await connection.connect();
@@ -61,6 +63,23 @@ void main() {
     tearDown(() async {
       await connection.disconnect();
       await server.stop();
+    });
+
+    test('rejects callers that bypass the API server', () async {
+      for (final token in [null, 'wrong']) {
+        final direct = McpConnection(
+          config: McpConnectionConfig(
+            endpoint: Uri.parse('http://127.0.0.1:${server.port}/mcp'),
+            accessToken: token,
+          ),
+        );
+        addTearDown(direct.disconnect);
+        await expectLater(
+          direct.connect(),
+          throwsA(isA<McpConnectionException>()),
+        );
+      }
+      expect(backend.chats, isEmpty);
     });
 
     test(

@@ -243,6 +243,72 @@ void main() {
     expect(tool.content, isNot(contains('<|im_start|>')));
   });
 
+  test('raw tool-call syntax never reaches the bubble or the prompt', () async {
+    const raw = '<tool_call>\n{"name": "docs__search"}\n</tool_call>';
+    final chats = <List<ChatMessage>>[];
+    final seen = <String>[];
+    final turn = ChatToolTurn(
+      chat: (messages, {tools = const [], toolChoice}) {
+        chats.add([...messages]);
+        if (chats.length == 1) {
+          return Stream.fromIterable([
+            const LlmToken(
+              delta: '<tool',
+              full: '<tool',
+              done: false,
+              content: '',
+            ),
+            LlmToken(
+              delta: '',
+              full: raw,
+              done: true,
+              content: '',
+              finishReason: 'tool_calls',
+              toolCalls: [_toolCall('docs__search')],
+            ),
+          ]);
+        }
+        return Stream.value(
+          const LlmToken(
+            delta: '',
+            full: 'It is sunny.',
+            done: true,
+            content: 'It is sunny.',
+          ),
+        );
+      },
+      runner: _FakeRunner([_call0()]),
+    );
+
+    final result = await turn.run(
+      [const ChatMessage(role: 'user', content: 'weather?')],
+      specs: const [ToolSpec(name: 'docs__search')],
+      onText: seen.add,
+    );
+
+    expect(result.text, 'It is sunny.');
+    expect(seen, ['It is sunny.']);
+    final call = chats[1].firstWhere((m) => m.toolCalls != null);
+    expect(call.content, isEmpty);
+  });
+
+  test(
+    'a finished reply the parser left empty falls back to raw text',
+    () async {
+      final turn = ChatToolTurn(
+        chat: (messages, {tools = const [], toolChoice}) => Stream.value(
+          const LlmToken(delta: '', full: 'raw', done: true, content: ''),
+        ),
+        runner: _FakeRunner([]),
+      );
+      final result = await turn.run(
+        [const ChatMessage(role: 'user', content: 'hi')],
+        specs: const [ToolSpec(name: 'docs__search')],
+      );
+      expect(result.text, 'raw');
+    },
+  );
+
   test('two rounds of tool calls both execute', () async {
     var n = 0;
     final runner = _FakeRunner([_call0()]);
