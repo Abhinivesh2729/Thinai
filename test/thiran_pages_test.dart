@@ -181,12 +181,18 @@ void main() {
   ) async {
     final actions = _FakeActions();
     await _runSkill(tester, 'reminders', actions);
+    // Rows are sorted by date, and which of "tomorrow" and "Monday" comes
+    // first depends on the day the test runs.
+    final quotation = find.descendant(
+      of: find.widgetWithText(ListTile, 'Send the quotation'),
+      matching: find.byIcon(Icons.event_rounded),
+    );
     expect(find.text('Send the quotation'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.event_rounded).first);
+    await tester.tap(quotation);
     await tester.pumpAndSettle();
     expect(actions.calls, ['calendar:Send the quotation']);
     actions.succeed = false;
-    await tester.tap(find.byIcon(Icons.event_rounded).first);
+    await tester.tap(quotation);
     await tester.pumpAndSettle();
     expect(find.text('No calendar app found'), findsOneWidget);
     await _tapKey(tester, 'thiran.reminders.ics');
