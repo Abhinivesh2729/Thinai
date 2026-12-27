@@ -21,6 +21,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageTamil => 'தமிழ்';
 
   @override
+  String get replyLanguageSetting => 'Reply language';
+
+  @override
+  String get replyLanguageApp => 'Same as app';
+
+  @override
   String get commonCancel => 'Cancel';
 
   @override

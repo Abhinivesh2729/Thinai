@@ -4,6 +4,8 @@
   "languageSystem": "System",
   "languageEnglish": "English",
   "languageTamil": "தமிழ்",
+  "replyLanguageSetting": "Reply language",
+  "replyLanguageApp": "Same as app",
   "commonCancel": "Cancel",
   "commonSave": "Save",
   "commonDelete": "Delete",

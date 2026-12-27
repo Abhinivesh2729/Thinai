@@ -4,6 +4,8 @@
   "languageSystem": "சாதன மொழி",
   "languageEnglish": "English",
   "languageTamil": "தமிழ்",
+  "replyLanguageSetting": "பதில் மொழி",
+  "replyLanguageApp": "ஆப் மொழி",
   "commonCancel": "ரத்துசெய்",
   "commonSave": "சேமி",
   "commonDelete": "நீக்கு",
