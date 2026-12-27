@@ -7,6 +7,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:mcp_dart/mcp_dart.dart' as mcp;
 
@@ -128,6 +129,10 @@ class ThinaiMcpModelBackend implements McpModelBackend {
 }
 
 /// Hosts the Thinai MCP server on a loopback port.
+///
+/// Every app on the phone can reach a loopback port, so requests must carry
+/// [proxySecret] as their bearer token. Without it another app could skip the
+/// API server's token check by calling this port directly.
 class ThinaiMcpServer {
   ThinaiMcpServer({
     McpModelBackend? backend,
@@ -142,11 +147,22 @@ class ThinaiMcpServer {
       // Only the API server talks to this socket; it enforces auth and
       // controls which hosts can reach Thinai.
       enableDnsRebindingProtection: false,
+      authenticator: (request) =>
+          request.headers.value('authorization') == 'Bearer $proxySecret',
       protocol: mcp.McpProtocol.stable,
     );
   }
 
   final McpModelBackend _backend;
+
+  /// Random per instance and never leaves the process.
+  final String proxySecret = _newSecret();
+
+  static String _newSecret() {
+    final random = Random.secure();
+    return base64UrlEncode(List.generate(32, (_) => random.nextInt(256)));
+  }
+
   late final mcp.StreamableMcpServer _server;
   bool _started = false;
 

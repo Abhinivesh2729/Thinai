@@ -153,6 +153,7 @@ class ApiServer {
         final lower = name.toLowerCase();
         if (_hopByHopHeaders.contains(lower) ||
             lower == 'host' ||
+            lower == 'authorization' ||
             lower == 'content-length' ||
             lower == 'accept-encoding') {
           return;
@@ -160,6 +161,12 @@ class ApiServer {
         upstream.headers.set(name, value);
       });
       upstream.headers.set(HttpHeaders.hostHeader, '127.0.0.1:${mcp.port}');
+      // The client's own token was checked by the auth middleware; the internal
+      // server only accepts this one.
+      upstream.headers.set(
+        HttpHeaders.authorizationHeader,
+        'Bearer ${mcp.proxySecret}',
+      );
 
       if (req.method == 'POST' ||
           req.method == 'PUT' ||

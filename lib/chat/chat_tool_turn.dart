@@ -70,8 +70,9 @@ class ChatToolTurn {
     }
 
     void finishRound(LlmToken token) {
-      if (token.full.isEmpty) return;
-      shown = shown.isEmpty ? token.full : '$shown\n\n${token.full}';
+      final text = _visible(token);
+      if (text.isEmpty) return;
+      shown = shown.isEmpty ? text : '$shown\n\n$text';
     }
 
     var last = await _chatOnce(
@@ -106,7 +107,7 @@ class ChatToolTurn {
       messages.add(
         ChatMessage(
           role: 'assistant',
-          content: last.full,
+          content: _visible(last),
           toolCalls: requested,
         ),
       );
@@ -137,6 +138,18 @@ class ChatToolTurn {
     }
 
     return ChatToolTurnResult(calls: calls, text: shown, cancelled: stopped());
+  }
+
+  /// What the reader should see of [token]: never the model's raw tool-call
+  /// syntax. A finished reply the parser found no text or call in falls back to
+  /// the raw text rather than showing nothing.
+  static String _visible(LlmToken token) {
+    final content = token.content;
+    if (content == null) return token.full;
+    if (content.trim().isEmpty && token.done && token.toolCalls == null) {
+      return token.full;
+    }
+    return content;
   }
 
   void _ensureToolResultNote(List<ChatMessage> messages) {
@@ -173,7 +186,8 @@ class ChatToolTurn {
       toolChoice: toolChoice,
     )) {
       last = token;
-      if (token.full.isNotEmpty) onText?.call(token.full);
+      final text = _visible(token);
+      if (text.isNotEmpty) onText?.call(text);
     }
     return last;
   }
