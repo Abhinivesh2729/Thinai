@@ -7,8 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [2.7.0]
+
 ### Added
-- Thiran: offline skills that work even on 200M to 1B models. Make a GST invoice, chart spending from bank SMS, turn a chat into reminders, save a contact, or write a formal Tamil letter, all from Settings (#14, #120).
+- Skills: offline helpers that work even on 200M to 1B models. Make a GST invoice PDF, chart spending from bank SMS, turn a chat into reminders, save a contact, or write a formal Tamil letter, from chat or Settings (#14, #127).
+- MCP servers in chat: add servers in Settings, and the model can call their tools. Thinai asks before connecting and before each tool runs, with Deny, Allow once and Always allow (#15, #109, #115).
+- Thinai as an MCP server: other apps can use the on-device model at `/mcp` on the local server, with the same token rules as the API (#15, #124).
+
+### Fixed
+- Random crashes and garbled token counts during a reply, caused by reading native text after it was freed (#121).
+- `tool_choice: "required"` now forces a tool call through the API (#121).
+- A chat that outgrew a small context window crashed the app (#105).
+- Swiping a chat away in History asks to delete only once (#113).
+- A saved GPU choice that the phone no longer supports can be turned off again (#118).
 
 ## [2.6.2]
 
