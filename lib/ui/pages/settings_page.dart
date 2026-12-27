@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../chat/system_prompt.dart';
 import '../../l10n/l10n.dart';
 import '../../llm/generation_settings.dart';
 import '../../llm/gpu_support.dart';
@@ -311,6 +312,30 @@ class AppearanceSettingsPage extends ConsumerWidget {
                         context.mounted) {
                       await showTamilGlossary(context);
                     }
+                  },
+                ),
+                const _TileDivider(),
+                _DropdownListRow<ReplyLanguage>(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: context.l10n.replyLanguageSetting,
+                  value: ref.watch(replyLanguageProvider),
+                  items: [
+                    for (final (language, label) in [
+                      (ReplyLanguage.app, context.l10n.replyLanguageApp),
+                      (ReplyLanguage.english, context.l10n.languageEnglish),
+                      (ReplyLanguage.tamil, context.l10n.languageTamil),
+                    ])
+                      DropdownMenuItem(
+                        value: language,
+                        child: Text(
+                          label,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                  ],
+                  onChanged: (val) {
+                    if (val == null) return;
+                    ref.read(replyLanguageProvider.notifier).set(val);
                   },
                 ),
                 const _TileDivider(),

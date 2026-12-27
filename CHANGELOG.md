@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+- Reply language in Appearance settings: have chat answer in English or Tamil whatever language the app is in, also with a system prompt of your own (#80).
+
 ## [2.7.0]
 
 ### Added

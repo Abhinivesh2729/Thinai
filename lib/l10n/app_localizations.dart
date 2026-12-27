@@ -122,6 +122,18 @@ abstract class AppLocalizations {
   /// **'தமிழ்'**
   String get languageTamil;
 
+  /// No description provided for @replyLanguageSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply language'**
+  String get replyLanguageSetting;
+
+  /// No description provided for @replyLanguageApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as app'**
+  String get replyLanguageApp;
+
   /// No description provided for @commonCancel.
   ///
   /// In en, this message translates to:

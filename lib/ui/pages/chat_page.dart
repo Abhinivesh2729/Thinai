@@ -387,9 +387,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       return;
     }
 
-    final systemPrompt = await ref
-        .read(systemPromptProvider.notifier)
-        .current();
+    final systemPrompt = await ref.read(chatSystemPromptProvider)();
     if (!mounted) return;
     if (turn.stopped) {
       await _finishStoppedTurn(history, turn);

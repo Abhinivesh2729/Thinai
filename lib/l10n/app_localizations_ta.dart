@@ -21,6 +21,12 @@ class AppLocalizationsTa extends AppLocalizations {
   String get languageTamil => 'தமிழ்';
 
   @override
+  String get replyLanguageSetting => 'பதில் மொழி';
+
+  @override
+  String get replyLanguageApp => 'ஆப் மொழி';
+
+  @override
   String get commonCancel => 'ரத்துசெய்';
 
   @override
