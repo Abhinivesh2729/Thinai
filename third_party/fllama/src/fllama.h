@@ -81,6 +81,9 @@ EMSCRIPTEN_KEEPALIVE FFI_PLUGIN_EXPORT void fllama_inference(struct fllama_infer
 EMSCRIPTEN_KEEPALIVE FFI_PLUGIN_EXPORT void fllama_inference_sync(struct fllama_inference_request request,
                            fllama_inference_callback callback);
 EMSCRIPTEN_KEEPALIVE FFI_PLUGIN_EXPORT void fllama_inference_cancel(int request_id);
+// Releases a string fllama_inference handed to its callback. The callback owns
+// both strings it receives from fllama_inference (not fllama_inference_sync).
+EMSCRIPTEN_KEEPALIVE FFI_PLUGIN_EXPORT void fllama_free_string(char *s);
 
 // Unloads every loaded model that is not running a request, except the one
 // at [keep_model_path] (NULL or "" keeps none). Returns how many were freed.
