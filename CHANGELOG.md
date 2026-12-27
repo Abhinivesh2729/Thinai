@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+- Thiran: offline skills that work even on 200M to 1B models. Make a GST invoice, chart spending from bank SMS, turn a chat into reminders, save a contact, or write a formal Tamil letter, all from Settings (#14, #120).
+
 ## [2.6.2]
 
 ### Added

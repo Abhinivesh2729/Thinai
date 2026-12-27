@@ -180,6 +180,7 @@ void main() {
       ]) {
         expect(find.text(title), findsOneWidget);
       }
+      await tester.scrollUntilVisible(find.text('Erode, Tamilnadu'), 200);
       expect(find.text('Erode, Tamilnadu'), findsOneWidget);
     });
 

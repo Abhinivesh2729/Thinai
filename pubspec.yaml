@@ -106,6 +106,7 @@ dependencies:
   image_picker: ^1.2.4
   share_plus: ^13.3.1
   flutter_secure_storage: ^10.3.4
+  pdf: ^3.13.1
 
 dev_dependencies:
   flutter_test:
