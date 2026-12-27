@@ -267,18 +267,22 @@ class _GpuSettingsCardState extends ConsumerState<GpuSettingsCard> {
                 style: const TextStyle(fontSize: 13),
               ),
             )
-          else if (devices.isEmpty)
+          // A saved GPU the probe no longer finds still gets its chips, so
+          // the user can switch back to the CPU.
+          else if (devices.isEmpty && current == GpuBackend.none)
             Text(
               l10n.gpuNoneFound,
               style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.5),
             )
           else ...[
             Text(
-              l10n.gpuFound(
-                devices
-                    .map((d) => '${d.name} (${label(d.backend)})')
-                    .join(', '),
-              ),
+              devices.isEmpty
+                  ? l10n.gpuNoneFound
+                  : l10n.gpuFound(
+                      devices
+                          .map((d) => '${d.name} (${label(d.backend)})')
+                          .join(', '),
+                    ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -305,7 +309,7 @@ class _GpuSettingsCardState extends ConsumerState<GpuSettingsCard> {
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
-              onPressed: _testing ? null : _speedTest,
+              onPressed: _testing || devices.isEmpty ? null : _speedTest,
               icon: _testing
                   ? const SizedBox(
                       width: 16,

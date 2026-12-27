@@ -12,25 +12,6 @@ import 'chat_message.dart';
 export 'chat_message.dart';
 export 'gpu_support.dart' show GpuBackend;
 
-/// A function the model may call, in OpenAI's `tools[].function` shape.
-///
-/// llama.cpp handles tool calling itself: given these, it picks the template's
-/// tool syntax and constrains sampling to it, so the model can only emit a
-/// well-formed call.
-class ToolSpec {
-  final String name;
-  final String description;
-
-  /// JSON Schema for the arguments object.
-  final Map<String, dynamic> parameters;
-
-  const ToolSpec({
-    required this.name,
-    this.description = '',
-    this.parameters = const {'type': 'object', 'properties': {}},
-  });
-}
-
 /// Default context window (n_ctx) when a caller doesn't specify one. Large
 /// enough for long prompts on the small models this app targets, while staying
 /// memory-safe on phones. Callers can request more via `num_ctx` up to the
@@ -173,6 +154,11 @@ class LlmToken {
   /// for the assembled call.
   final List<Map<String, dynamic>> toolCallDeltas;
 
+  /// The reply so far without tool-call markup or reasoning, as llama.cpp's
+  /// parser split it. Set only when tools were offered; [full] is the raw text
+  /// and carries the model's own `<tool_call>` syntax.
+  final String? content;
+
   const LlmToken({
     required this.delta,
     required this.full,
@@ -182,6 +168,7 @@ class LlmToken {
     this.finishReason,
     this.toolCalls,
     this.toolCallDeltas = const [],
+    this.content,
   });
 }
 
@@ -656,6 +643,9 @@ class LlmEngine {
               : null,
           toolCalls: isFinal ? chunks.toolCalls : null,
           toolCallDeltas: chunks.deltas,
+          content: job.tools.isEmpty || isError
+              ? null
+              : chunks.content.toString(),
         ),
       );
 
@@ -768,6 +758,9 @@ class _QueuedJob {
 class _OaiChunks {
   final _calls = <int, Map<String, dynamic>>{};
 
+  /// Visible reply text, with tool calls and reasoning already taken out.
+  final content = StringBuffer();
+
   String? finishReason;
   int promptTokens = 0;
   int? predictedTokens;
@@ -823,6 +816,8 @@ class _OaiChunks {
 
       final delta = choice['delta'];
       if (delta is! Map) continue;
+      final text = delta['content'];
+      if (text is String) content.write(text);
       final calls = delta['tool_calls'];
       if (calls is! List) continue;
       for (final call in calls) {

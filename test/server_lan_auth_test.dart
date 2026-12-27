@@ -48,6 +48,8 @@ Future<void> _tab(WidgetTester tester, String name) async {
     -100,
     scrollable: find.byType(Scrollable).first,
   );
+  await tester.ensureVisible(find.text(name));
+  await tester.pump();
   await tester.tap(find.text(name));
 }
 
@@ -183,6 +185,34 @@ void main() {
       );
       expect(copied.last, contains('Authorization: Bearer $_token'));
       await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('MCP tab shows the endpoint and copies the real token', (
+      tester,
+    ) async {
+      final copied = _captureClipboard(tester);
+      await _pump(tester, container);
+      await _tab(tester, 'MCP');
+      await tester.pump();
+
+      expect(
+        find.textContaining(
+          '"url": "http://192.168.1.33:11434/mcp"',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Bearer $_masked', findRichText: true),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Copy').first);
+      await tester.pump();
+      expect(copied.last, contains('http://192.168.1.33:11434/mcp'));
+      expect(copied.last, contains('Bearer $_token'));
+      expect(copied.last, isNot(contains('•')));
+      await tester.pump(const Duration(seconds: 2));
     });
 
     testWidgets('the Ollama tab warns that OLLAMA_HOST alone cannot auth', (

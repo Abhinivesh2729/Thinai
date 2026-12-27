@@ -108,6 +108,8 @@ class _ChatHistoryPageState extends ConsumerState<ChatHistoryPage> {
                               child: _SwipeableConversationCard(
                                 conversation: conversation,
                                 current: conversation.id == sessions.activeId,
+                                onSwipeDelete: () =>
+                                    controller.delete(conversation.id),
                                 onOpen: () {
                                   controller.open(conversation.id);
                                   Navigator.of(context).pop();
@@ -312,6 +314,7 @@ class _SwipeableConversationCard extends StatelessWidget {
     required this.current,
     required this.onOpen,
     required this.onDelete,
+    required this.onSwipeDelete,
     this.onRename,
   });
 
@@ -319,6 +322,9 @@ class _SwipeableConversationCard extends StatelessWidget {
   final bool current;
   final VoidCallback onOpen;
   final VoidCallback onDelete;
+
+  /// Runs after the swipe's own confirmation, so it must not ask again.
+  final VoidCallback onSwipeDelete;
   final VoidCallback? onRename;
 
   @override
@@ -336,7 +342,7 @@ class _SwipeableConversationCard extends StatelessWidget {
           action: context.l10n.commonDelete,
         );
       },
-      onDismissed: (_) => onDelete(),
+      onDismissed: (_) => onSwipeDelete(),
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
