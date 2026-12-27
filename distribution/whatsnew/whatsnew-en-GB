@@ -1,4 +1,5 @@
-What's new in 2.6.2
-• Tap any model to see its details in a panel you can drag up or down
-• Delete a downloaded model right from its details, with a confirmation first
-• The panel shows a download in progress, with Pause and Resume
+What's new in 2.7.0
+• Skills: GST invoices, spend tracking from bank SMS, reminders, contacts and formal Tamil letters, all offline
+• Connect MCP servers so chat can use their tools. Thinai asks before each one runs
+• Let other apps use your model as an MCP server
+• Fixes for crashes during replies and in long chats
